@@ -1,0 +1,64 @@
+[package]
+name = "sloth"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+license = "AGPL-3.0-only"
+description = "A terminal group chat client for Pigeonhole (katzenqt1) over the Katzenpost mixnet or a Reticulum mesh"
+
+[dependencies]
+ratatui = "0.30"
+crossterm = { version = "0.29", features = ["event-stream"] }
+# Inline pictures: kitty graphics where the terminal has them, half blocks elsewhere.
+ratatui-image = { version = "12", default-features = false, features = ["crossterm"] }
+# tui-textarea's successor under the ratatui organisation: tui-textarea itself has no release
+# for ratatui 0.30.
+ratatui-textarea = "0.9"
+# The same revisions hushphone 0.3.7 builds on, so that there is one ThinClient type.
+pigeonhole_protocols = { git = "https://github.com/katzenpost/pigeonhole_protocols", rev = "6c87a34d5d40ae42e27faa8dcf5132b75f0f2d2b" }
+katzenpost_thin_client = { git = "https://github.com/katzenpost/thin_client", rev = "bf75ce90be11b4eff9b34970e2caec348310cd2c" }
+rustic_audio = { git = "https://github.com/katzenpost/rustic_audio", rev = "5d0505b02708f63ba24c0d5f00c2b16124249228" }
+# The speaker and microphone for vouchers by sound and for sound files: the cpal rustic_audio uses.
+cpal = "0.17.3"
+# Vouchers by sound, as hushphone and the T-Deck send them.
+ggwave = { git = "https://github.com/katzenpost/ggwave-rs", rev = "444a3cdaf75769f4ac245e1f903f0a5346ab9ab6" }
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "macros"] }
+futures-util = "0.3"
+sha2 = "0.10"
+sha3 = "0.10"
+hex = "0.4"
+unicode-security = "0.1.2"
+unicode-segmentation = "1.13"
+unicode-normalization = "0.1"
+unicode-width = "0.2"
+infer = "0.22"
+# Pictures: shown inline, and those sent scaled down and made JPEG without their metadata.
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+rand = "0.8"
+zeroize = "1"
+qrcodegen = "1.8"
+rqrr = { version = "=0.11.0", default-features = false }
+# The state's key, wrapped with one derived from the passphrase.
+argon2 = "0.5"
+chacha20poly1305 = "0.10"
+rpassword = "7"
+dirs = "6"
+base64 = "0.22"
+libc = "0.2"
+
+# The Rust Reticulum, but not on OpenBSD: reticulum-ip-iface sets TCP keepalive's interval and
+# count, which OpenBSD has no per-socket options for.
+[target.'cfg(not(target_os = "openbsd"))'.dependencies]
+pigeonhole_protocols = { git = "https://github.com/katzenpost/pigeonhole_protocols", rev = "6c87a34d5d40ae42e27faa8dcf5132b75f0f2d2b", features = ["reticulum-rs"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+# cpal has no OpenBSD host, and its FreeBSD one drops recorded samples; cpal-bsd (from hushphone)
+# is cpal 0.17.3 with sndio's or OSS's as its default host there, for rustic_audio's cpal and ours.
+[patch.crates-io]
+cpal = { path = "cpal-bsd" }
+
+[profile.release]
+codegen-units = 1

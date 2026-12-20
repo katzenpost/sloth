@@ -1,0 +1,13 @@
+//! sloth: a terminal group chat client for Pigeonhole's katzenqt1 group chat, over the
+//! Katzenpost mixnet (through kpclientd) or a Reticulum mesh: the terminal sibling of hushphone,
+//! in the same groups as hushphone, katzenqt, jam, frank_chat and katzenrns.
+
+pub mod backend;
+pub mod files;
+pub mod keys;
+pub mod mesh;
+pub mod qr;
+pub mod shrink;
+pub mod sound;
+pub mod text;
+pub mod voice;
