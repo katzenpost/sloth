@@ -419,3 +419,57 @@ fn a_late_member_asks_for_a_poll() {
     until_all(&mut [&mut alice, &mut bob, &mut carol], "all to count carol", |s| s.iter().all(|s| counts(s) == want));
 }
 
+
+/// Bob gives his name on his first start and sloth is started again before he joins: alice must
+/// see the name he gave, on his line and among the members, not the engine's "unnamed".
+#[test]
+fn a_name_given_on_the_first_start_is_sent_after_a_restart() {
+    named_join(true);
+}
+
+#[test]
+fn a_name_given_on_the_first_start_is_sent() {
+    named_join(false);
+}
+
+fn named_join(restart: bool) {
+    let w = World::default();
+    let wait = Duration::from_secs(120);
+    let base = tempfile::tempdir().unwrap();
+    let state = base.path().join("bob").join("state");
+    let key = Secret::new(&[2; 32]);
+    // As main does: the name given (asked for, or --name) on the first start, none after.
+    let settle = |given: Option<&str>| {
+        sloth::name::settle(&state, Some(&key), given, &mut || -> String { panic!("asked again for the name given") }).unwrap()
+    };
+    let mut alice = Sloth::new(Source::Memory(w.clone()), wait, &base.path().join("alice"), "alice", 1);
+    let mut bob = Sloth::new(Source::Memory(w.clone()), wait, &base.path().join("bob"), &settle(Some("bob")), 2);
+    if restart {
+        until(&mut alice, &mut bob, "bob's state open", |_, b| b.app.att.is_some());
+        drop(bob);
+        closed(&state, &key);
+        bob = Sloth::new(Source::Memory(w.clone()), wait, &base.path().join("bob"), &settle(None), 2);
+    }
+    create(&mut alice, &mut bob, "friends");
+    join(&mut alice, &mut bob, "friends");
+    until(&mut alice, &mut bob, "bob to be added", |_, b| b.app.current().is_some_and(|c| c.joined()));
+    bob.typed("hi alice");
+    bob.enter();
+    until(&mut alice, &mut bob, "alice to read bob", |a, _| has_text(a, "hi alice"));
+    let c = alice.app.current().unwrap();
+    let from = c.lines.iter().find(|l| l.line.text == "hi alice").map(|l| l.from.clone());
+    let v = c.view.as_ref().unwrap();
+    let members: Vec<String> = v.members.iter().filter(|m| m.key != v.me).map(|m| m.name.clone()).collect();
+    assert_eq!((from.as_deref(), members), (Some("bob"), vec!["bob".to_string()]), "alice's name for bob");
+}
+
+/// Waits for the client that had the state in `dir` open to have closed it, as a sloth that
+/// quit has.
+fn closed(dir: &Path, key: &Secret) {
+    use pigeonhole_protocols::protocols::katzenqt1::client::store::{Options, Store};
+    let started = Instant::now();
+    while Store::open(dir, Options { no_sync: false, key: Some(key.clone()) }).is_err() {
+        assert!(started.elapsed() < Duration::from_secs(30), "the state was not closed");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}

@@ -84,10 +84,9 @@ fn main() {
     let state_dir = data_dir.join("state");
     let first = !sloth::keys::exists(&state_dir);
     let name = match name {
-        Some(n) => n,
-        None if first => ask_name(),
-        // The state has the name; this one is only for a state without one.
-        None => String::new(),
+        Some(n) => Some(n),
+        None if first => Some(ask_name()),
+        None => None,
     };
     let key = match unlock(&state_dir, first, passphrase_file.as_deref()) {
         Ok(k) => k,
@@ -96,6 +95,10 @@ fn main() {
             std::process::exit(1);
         }
     };
+    let name = sloth::name::settle(&state_dir, Some(&key), name.as_deref(), &mut ask_name).unwrap_or_else(|e| {
+        eprintln!("sloth: {e}");
+        std::process::exit(1)
+    });
     let setup = sloth::ui::Setup {
         source: source.unwrap_or_else(|| Source::Daemon(daemon.unwrap_or_else(|| "@katzenpost".into()))),
         state_dir,
