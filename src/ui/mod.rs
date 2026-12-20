@@ -2,6 +2,7 @@
 //! it (for key releases, so that the talk key can be held), and pictures through ratatui-image.
 
 pub mod app;
+pub mod demo;
 pub mod draw;
 
 use std::io::Write;

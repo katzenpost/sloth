@@ -1,0 +1,853 @@
+== messages
+ 0 |╭ Groups ────────────────╮╭ walks · you, alice, bob ───────────────────────────────────────────────╮|
+     0..26 fg=DarkGray bg=Reset mod=NONE
+     26..27 fg=Cyan bg=Reset mod=NONE
+     27..34 fg=Cyan bg=Reset mod=BOLD
+     34..52 fg=DarkGray bg=Reset mod=NONE
+     52..100 fg=Cyan bg=Reset mod=NONE
+ 1 |│  book club (2)         ││  — a new group: adding a member's voucher code adds them               │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..3 fg=Reset bg=Reset mod=NONE
+     3..12 fg=White bg=Reset mod=NONE
+     12..16 fg=Yellow bg=Reset mod=NONE
+     16..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=DarkGray bg=Reset mod=NONE
+     26..27 fg=Cyan bg=Reset mod=NONE
+     27..29 fg=Reset bg=Reset mod=NONE
+     29..84 fg=DarkGray bg=Reset mod=ITALIC
+     84..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+ 2 |│▸ walks                 ││  05 Jan 09:02 alice                                                    │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..3 fg=Reset bg=Rgb(40, 40, 60) mod=NONE
+     3..8 fg=Reset bg=Rgb(40, 40, 60) mod=BOLD
+     8..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=DarkGray bg=Reset mod=NONE
+     26..27 fg=Cyan bg=Reset mod=NONE
+     27..29 fg=Reset bg=Reset mod=NONE
+     29..41 fg=DarkGray bg=Reset mod=NONE
+     41..42 fg=Reset bg=Reset mod=NONE
+     42..47 fg=LightCyan bg=Reset mod=BOLD
+     47..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+ 3 |│  … neighbours          ││  Morning! Is everyone still on for the walk on Saturday?               │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..3 fg=Reset bg=Reset mod=NONE
+     3..5 fg=Yellow bg=Reset mod=NONE
+     5..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=DarkGray bg=Reset mod=NONE
+     26..27 fg=Cyan bg=Reset mod=NONE
+     27..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+ 4 |│                        ││  05 Jan 09:04 bob                                                      │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=DarkGray bg=Reset mod=NONE
+     26..27 fg=Cyan bg=Reset mod=NONE
+     27..29 fg=Reset bg=Reset mod=NONE
+     29..41 fg=DarkGray bg=Reset mod=NONE
+     41..42 fg=Reset bg=Reset mod=NONE
+     42..45 fg=LightGreen bg=Reset mod=BOLD
+     45..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+ 5 |│                        ││  Yes, if it doesn't rain. I'll bring the map.                          │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=DarkGray bg=Reset mod=NONE
+     26..27 fg=Cyan bg=Reset mod=NONE
+     27..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+ 6 |│                        ││  05 Jan 09:05 me ✓✓                                                    │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=DarkGray bg=Reset mod=NONE
+     26..27 fg=Cyan bg=Reset mod=NONE
+     27..29 fg=Reset bg=Reset mod=NONE
+     29..41 fg=DarkGray bg=Reset mod=NONE
+     41..42 fg=Reset bg=Reset mod=NONE
+     42..44 fg=Gray bg=Reset mod=BOLD
+     44..47 fg=DarkGray bg=Reset mod=NONE
+     47..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+ 7 |│                        ││  Count me in. Where do we meet?                                        │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=DarkGray bg=Reset mod=NONE
+     26..27 fg=Cyan bg=Reset mod=NONE
+     27..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+ 8 |│                        ││▌ 05 Jan 09:07 alice                                                    │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=DarkGray bg=Reset mod=NONE
+     26..29 fg=Cyan bg=Reset mod=NONE
+     29..41 fg=DarkGray bg=Reset mod=NONE
+     41..42 fg=Reset bg=Reset mod=NONE
+     42..47 fg=LightCyan bg=Reset mod=BOLD
+     47..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+ 9 |│                        ││▌ ▣ poll · availability · open · by alice                               │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=DarkGray bg=Reset mod=NONE
+     26..29 fg=Cyan bg=Reset mod=NONE
+     29..35 fg=LightMagenta bg=Reset mod=BOLD
+     35..68 fg=DarkGray bg=Reset mod=NONE
+     68..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+10 |│                        ││▌ │ Where do we meet?                                                   │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=DarkGray bg=Reset mod=NONE
+     26..29 fg=Cyan bg=Reset mod=NONE
+     29..31 fg=LightMagenta bg=Reset mod=NONE
+     31..48 fg=Reset bg=Reset mod=BOLD
+     48..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+11 |│                        ││▌ │ 1 [✓] Station  1 yes · 0 maybe · 0 no                               │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=DarkGray bg=Reset mod=NONE
+     26..29 fg=Cyan bg=Reset mod=NONE
+     29..31 fg=LightMagenta bg=Reset mod=NONE
+     31..33 fg=DarkGray bg=Reset mod=NONE
+     33..34 fg=Reset bg=Reset mod=NONE
+     34..35 fg=LightGreen bg=Reset mod=BOLD
+     35..46 fg=Reset bg=Reset mod=NONE
+     46..68 fg=Gray bg=Reset mod=NONE
+     68..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+12 |│                        ││▌ │ 2 [?] Bridge   0 yes · 1 maybe · 0 no                               │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=DarkGray bg=Reset mod=NONE
+     26..29 fg=Cyan bg=Reset mod=NONE
+     29..31 fg=LightMagenta bg=Reset mod=NONE
+     31..33 fg=DarkGray bg=Reset mod=NONE
+     33..34 fg=Reset bg=Reset mod=NONE
+     34..35 fg=LightYellow bg=Reset mod=BOLD
+     35..46 fg=Reset bg=Reset mod=NONE
+     46..68 fg=Gray bg=Reset mod=NONE
+     68..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+13 |│                        ││▌ │ 3 [✗] Café     0 yes · 0 maybe · 1 no                               │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=DarkGray bg=Reset mod=NONE
+     26..29 fg=Cyan bg=Reset mod=NONE
+     29..31 fg=LightMagenta bg=Reset mod=NONE
+     31..33 fg=DarkGray bg=Reset mod=NONE
+     33..34 fg=Reset bg=Reset mod=NONE
+     34..35 fg=LightRed bg=Reset mod=BOLD
+     35..46 fg=Reset bg=Reset mod=NONE
+     46..68 fg=Gray bg=Reset mod=NONE
+     68..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+14 |│                        ││▌ └ voted: me · Enter votes, 1-9 cycles an option                       │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=DarkGray bg=Reset mod=NONE
+     26..29 fg=Cyan bg=Reset mod=NONE
+     29..31 fg=LightMagenta bg=Reset mod=NONE
+     31..76 fg=DarkGray bg=Reset mod=NONE
+     76..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+15 |│                        ││  05 Jan 09:09 bob                                                      │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=DarkGray bg=Reset mod=NONE
+     26..27 fg=Cyan bg=Reset mod=NONE
+     27..29 fg=Reset bg=Reset mod=NONE
+     29..41 fg=DarkGray bg=Reset mod=NONE
+     41..42 fg=Reset bg=Reset mod=NONE
+     42..45 fg=LightGreen bg=Reset mod=BOLD
+     45..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+16 |│                        ││  [picture] trail.jpg · 180 KB                                          │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=DarkGray bg=Reset mod=NONE
+     26..27 fg=Cyan bg=Reset mod=NONE
+     27..29 fg=Reset bg=Reset mod=NONE
+     29..57 fg=LightBlue bg=Reset mod=NONE
+     57..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+17 |│                        ││  (can't show it: not in the demo)                                      │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=DarkGray bg=Reset mod=NONE
+     26..27 fg=Cyan bg=Reset mod=NONE
+     27..29 fg=Reset bg=Reset mod=NONE
+     29..61 fg=DarkGray bg=Reset mod=NONE
+     61..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+18 |│                        ││  05 Jan 09:11 alice                                                    │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=DarkGray bg=Reset mod=NONE
+     26..27 fg=Cyan bg=Reset mod=NONE
+     27..29 fg=Reset bg=Reset mod=NONE
+     29..41 fg=DarkGray bg=Reset mod=NONE
+     41..42 fg=Reset bg=Reset mod=NONE
+     42..47 fg=LightCyan bg=Reset mod=BOLD
+     47..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+19 |│                        ││  [file] directions.pdf · PDF document · 51 KB · s saves it             │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=DarkGray bg=Reset mod=NONE
+     26..27 fg=Cyan bg=Reset mod=NONE
+     27..29 fg=Reset bg=Reset mod=NONE
+     29..86 fg=LightYellow bg=Reset mod=NONE
+     86..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+20 |│                        ││  05 Jan 09:12 bob                                                      │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=DarkGray bg=Reset mod=NONE
+     26..27 fg=Cyan bg=Reset mod=NONE
+     27..29 fg=Reset bg=Reset mod=NONE
+     29..41 fg=DarkGray bg=Reset mod=NONE
+     41..42 fg=Reset bg=Reset mod=NONE
+     42..45 fg=LightGreen bg=Reset mod=BOLD
+     45..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+21 |│                        ││  [sound] ▶ 0:12 · birdsong.opus                                        │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=DarkGray bg=Reset mod=NONE
+     26..27 fg=Cyan bg=Reset mod=NONE
+     27..29 fg=Reset bg=Reset mod=NONE
+     29..59 fg=LightGreen bg=Reset mod=NONE
+     59..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+22 |│                        ││  05 Jan 09:14 me … sending                                             │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=DarkGray bg=Reset mod=NONE
+     26..27 fg=Cyan bg=Reset mod=NONE
+     27..29 fg=Reset bg=Reset mod=NONE
+     29..41 fg=DarkGray bg=Reset mod=NONE
+     41..42 fg=Reset bg=Reset mod=NONE
+     42..44 fg=Gray bg=Reset mod=BOLD
+     44..54 fg=DarkGray bg=Reset mod=NONE
+     54..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+23 |│                        ││  Thanks, see you there.                                                │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=DarkGray bg=Reset mod=NONE
+     26..27 fg=Cyan bg=Reset mod=NONE
+     27..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+24 |│                        ││                                                                        │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=DarkGray bg=Reset mod=NONE
+     26..27 fg=Cyan bg=Reset mod=NONE
+     27..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+25 |│                        ││                                                                        │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=DarkGray bg=Reset mod=NONE
+     26..27 fg=Cyan bg=Reset mod=NONE
+     27..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+26 |│                        ││                                                                        │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=DarkGray bg=Reset mod=NONE
+     26..27 fg=Cyan bg=Reset mod=NONE
+     27..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+27 |│                        ││                                                                        │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=DarkGray bg=Reset mod=NONE
+     26..27 fg=Cyan bg=Reset mod=NONE
+     27..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+28 |│                        ││                                                                        │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=DarkGray bg=Reset mod=NONE
+     26..27 fg=Cyan bg=Reset mod=NONE
+     27..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+29 |│                        │╰────────────────────────────────────────────────────────────────────────╯|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=DarkGray bg=Reset mod=NONE
+     26..100 fg=Cyan bg=Reset mod=NONE
+30 |│                        │╭ Message ───────────────────────────────────────────────────────────────╮|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..100 fg=DarkGray bg=Reset mod=NONE
+31 |│                        ││ Write a message: Enter sends, Alt+Enter starts a new line              │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..27 fg=DarkGray bg=Reset mod=NONE
+     27..28 fg=DarkGray bg=Reset mod=REVERSED
+     28..85 fg=DarkGray bg=Reset mod=NONE
+     85..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+32 |╰────────────────────────╯╰────────────────────────────────────────────────────────────────────────╯|
+     0..100 fg=DarkGray bg=Reset mod=NONE
+33 | ● online  Sent to walks.                                                                   F1 help |
+     0..3 fg=Green bg=Reset mod=NONE
+     3..11 fg=Reset bg=Reset mod=NONE
+     11..25 fg=Gray bg=Reset mod=NONE
+     25..91 fg=Reset bg=Reset mod=NONE
+     91..100 fg=Reset bg=Reset mod=DIM
+== help
+ 0 |╭ Groups ────────────────╮╭ walks · you, alice, bob ───────────────────────────────────────────────╮|
+     0..27 fg=DarkGray bg=Reset mod=NONE
+     27..34 fg=DarkGray bg=Reset mod=BOLD
+     34..100 fg=DarkGray bg=Reset mod=NONE
+ 1 |│  book club (2)         ││  — a new group: adding a member's voucher code adds them               │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..3 fg=Reset bg=Reset mod=NONE
+     3..12 fg=White bg=Reset mod=NONE
+     12..16 fg=Yellow bg=Reset mod=NONE
+     16..25 fg=Reset bg=Reset mod=NONE
+     25..27 fg=DarkGray bg=Reset mod=NONE
+     27..29 fg=Reset bg=Reset mod=NONE
+     29..84 fg=DarkGray bg=Reset mod=ITALIC
+     84..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+ 2 |╭ Keys — Esc closes ───────────────────────────────────────────────────────────────────────────────╮|
+     0..100 fg=Cyan bg=Reset mod=NONE
+ 3 |│Tab / Shift+Tab         move between groups, messages and the editor                              │|
+     0..25 fg=Cyan bg=Reset mod=NONE
+     25..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+ 4 |│↑ ↓  (k j)              pick a group, or a message                                                │|
+     0..25 fg=Cyan bg=Reset mod=NONE
+     25..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+ 5 |│Enter                   open the group; send the message; open the picked message's attachment    │|
+     0..25 fg=Cyan bg=Reset mod=NONE
+     25..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+ 6 |│Alt+Enter, Shift+Enter  a new line in the message                                                 │|
+     0..25 fg=Cyan bg=Reset mod=NONE
+     25..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+ 7 |│PgUp / PgDn             scroll the messages                                                       │|
+     0..25 fg=Cyan bg=Reset mod=NONE
+     25..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+ 8 |│Esc                     leave the editor for the messages; close what is open                     │|
+     0..25 fg=Cyan bg=Reset mod=NONE
+     25..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+ 9 |│Ctrl+N                  create a group                                                            │|
+     0..25 fg=Cyan bg=Reset mod=NONE
+     25..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+10 |│Ctrl+O                  join a group: makes a voucher for a member to add you with                │|
+     0..25 fg=Cyan bg=Reset mod=NONE
+     25..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+11 |│Ctrl+A                  add a member by their voucher: typed, pasted, heard (Ctrl+L) or a QR      │|
+     0..25 fg=Cyan bg=Reset mod=NONE
+     25..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+12 |│picture's path                                                                                    │|
+     0..1 fg=Cyan bg=Reset mod=NONE
+     1..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+13 |│Ctrl+F                  send a file; pictures are scaled down, without their metadata             │|
+     0..25 fg=Cyan bg=Reset mod=NONE
+     25..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+14 |│Ctrl+T                  push to talk: hold it (kitty keyboard), or press to start and again to    │|
+     0..25 fg=Cyan bg=Reset mod=NONE
+     25..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+15 |│send                                                                                              │|
+     0..1 fg=Cyan bg=Reset mod=NONE
+     1..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+16 |│Ctrl+P                  make a poll: its topic, then | and each option; Tab switches yes/no and   │|
+     0..25 fg=Cyan bg=Reset mod=NONE
+     25..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+17 |│yes/maybe/no                                                                                      │|
+     0..1 fg=Cyan bg=Reset mod=NONE
+     1..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+18 |│Space / Enter           on a sound: play or stop it; on a picture: show it large; on a file: save │|
+     0..25 fg=Cyan bg=Reset mod=NONE
+     25..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+19 |│it                                                                                                │|
+     0..1 fg=Cyan bg=Reset mod=NONE
+     1..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+20 |│s                       on a file: save it into the files directory's received/                   │|
+     0..25 fg=Cyan bg=Reset mod=NONE
+     25..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+21 |│1-9, c                  on a poll: cycle your vote for that option (unmarked, yes, maybe, no);    │|
+     0..25 fg=Cyan bg=Reset mod=NONE
+     25..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+22 |│close it if yours                                                                                 │|
+     0..1 fg=Cyan bg=Reset mod=NONE
+     1..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+23 |│Enter on a poll         vote: ↑↓ pick an option, y n m set it, Space cycles, u unmarks, c closes  │|
+     0..25 fg=Cyan bg=Reset mod=NONE
+     25..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+24 |│p                       on a joining group: play the voucher by sound                             │|
+     0..25 fg=Cyan bg=Reset mod=NONE
+     25..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+25 |│y                       on a joining group: copy the voucher to the terminal's clipboard          │|
+     0..25 fg=Cyan bg=Reset mod=NONE
+     25..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+26 |│x                       on a joining group: stop joining; while adding a member: stop adding      │|
+     0..25 fg=Cyan bg=Reset mod=NONE
+     25..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+27 |│r                       rename the group (groups pane)                                            │|
+     0..25 fg=Cyan bg=Reset mod=NONE
+     25..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+28 |│Delete / L              leave the group (groups pane)                                             │|
+     0..25 fg=Cyan bg=Reset mod=NONE
+     25..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+29 |│F1 / ?                  this help                                                                 │|
+     0..25 fg=Cyan bg=Reset mod=NONE
+     25..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=Cyan bg=Reset mod=NONE
+30 |╰──────────────────────────────────────────────────────────────────────────────────────────────────╯|
+     0..100 fg=Cyan bg=Reset mod=NONE
+31 |│                        ││ Write a message: Enter sends, Alt+Enter starts a new line              │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..27 fg=DarkGray bg=Reset mod=NONE
+     27..28 fg=DarkGray bg=Reset mod=REVERSED
+     28..85 fg=DarkGray bg=Reset mod=NONE
+     85..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+32 |╰────────────────────────╯╰────────────────────────────────────────────────────────────────────────╯|
+     0..100 fg=DarkGray bg=Reset mod=NONE
+33 | ● online  Sent to walks.                                                                   F1 help |
+     0..3 fg=Green bg=Reset mod=NONE
+     3..11 fg=Reset bg=Reset mod=NONE
+     11..25 fg=Gray bg=Reset mod=NONE
+     25..91 fg=Reset bg=Reset mod=NONE
+     91..100 fg=Reset bg=Reset mod=DIM
+== poll
+ 0 |╭ Groups ────────────────╮╭ walks · you, alice, bob ───────────────────────────────────────────────╮|
+     0..27 fg=DarkGray bg=Reset mod=NONE
+     27..34 fg=DarkGray bg=Reset mod=BOLD
+     34..100 fg=DarkGray bg=Reset mod=NONE
+ 1 |│  book club (2)         ││  — a new group: adding a member's voucher code adds them               │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..3 fg=Reset bg=Reset mod=NONE
+     3..12 fg=White bg=Reset mod=NONE
+     12..16 fg=Yellow bg=Reset mod=NONE
+     16..25 fg=Reset bg=Reset mod=NONE
+     25..27 fg=DarkGray bg=Reset mod=NONE
+     27..29 fg=Reset bg=Reset mod=NONE
+     29..84 fg=DarkGray bg=Reset mod=ITALIC
+     84..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+ 2 |│▸ walks                 ││  05 Jan 09:02 alice                                                    │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..3 fg=Reset bg=Rgb(40, 40, 60) mod=NONE
+     3..8 fg=Reset bg=Rgb(40, 40, 60) mod=BOLD
+     8..25 fg=Reset bg=Reset mod=NONE
+     25..27 fg=DarkGray bg=Reset mod=NONE
+     27..29 fg=Reset bg=Reset mod=NONE
+     29..41 fg=DarkGray bg=Reset mod=NONE
+     41..42 fg=Reset bg=Reset mod=NONE
+     42..47 fg=LightCyan bg=Reset mod=BOLD
+     47..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+ 3 |│  … neighbours          ││  Morning! Is everyone still on for the walk on Saturday?               │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..3 fg=Reset bg=Reset mod=NONE
+     3..5 fg=Yellow bg=Reset mod=NONE
+     5..25 fg=Reset bg=Reset mod=NONE
+     25..27 fg=DarkGray bg=Reset mod=NONE
+     27..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+ 4 |│                        ││  05 Jan 09:04 bob                                                      │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..27 fg=DarkGray bg=Reset mod=NONE
+     27..29 fg=Reset bg=Reset mod=NONE
+     29..41 fg=DarkGray bg=Reset mod=NONE
+     41..42 fg=Reset bg=Reset mod=NONE
+     42..45 fg=LightGreen bg=Reset mod=BOLD
+     45..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+ 5 |│                        ││  Yes, if it doesn't rain. I'll bring the map.                          │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..27 fg=DarkGray bg=Reset mod=NONE
+     27..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+ 6 |│                        ││  05 Jan 09:05 me ✓✓                                                    │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..27 fg=DarkGray bg=Reset mod=NONE
+     27..29 fg=Reset bg=Reset mod=NONE
+     29..41 fg=DarkGray bg=Reset mod=NONE
+     41..42 fg=Reset bg=Reset mod=NONE
+     42..44 fg=Gray bg=Reset mod=BOLD
+     44..47 fg=DarkGray bg=Reset mod=NONE
+     47..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+ 7 |│                        ││  Count me in. Where do we meet?                                        │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..27 fg=DarkGray bg=Reset mod=NONE
+     27..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+ 8 |│                        ││▌ 05 Jan 09:07 alice                                                    │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..27 fg=DarkGray bg=Reset mod=NONE
+     27..29 fg=Cyan bg=Reset mod=NONE
+     29..41 fg=DarkGray bg=Reset mod=NONE
+     41..42 fg=Reset bg=Reset mod=NONE
+     42..47 fg=LightCyan bg=Reset mod=BOLD
+     47..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+ 9 |│                        ││▌ ▣ poll · availability · open · by alice                               │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..27 fg=DarkGray bg=Reset mod=NONE
+     27..29 fg=Cyan bg=Reset mod=NONE
+     29..35 fg=LightMagenta bg=Reset mod=BOLD
+     35..68 fg=DarkGray bg=Reset mod=NONE
+     68..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+10 |│    ╭ Poll — Esc closes ─────────────────────────────────────────────────────────────────────╮    │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..5 fg=Reset bg=Reset mod=NONE
+     5..95 fg=Cyan bg=Reset mod=NONE
+     95..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+11 |│    │Where do we meet?                                                                       │    │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..5 fg=Reset bg=Reset mod=NONE
+     5..6 fg=Cyan bg=Reset mod=NONE
+     6..23 fg=Reset bg=Reset mod=BOLD
+     23..94 fg=Reset bg=Reset mod=NONE
+     94..95 fg=Cyan bg=Reset mod=NONE
+     95..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+12 |│    │availability · open · made by alice                                                     │    │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..5 fg=Reset bg=Reset mod=NONE
+     5..6 fg=Cyan bg=Reset mod=NONE
+     6..41 fg=Reset bg=Reset mod=DIM
+     41..94 fg=Reset bg=Reset mod=NONE
+     94..95 fg=Cyan bg=Reset mod=NONE
+     95..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+13 |│    │                                                                                        │    │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..5 fg=Reset bg=Reset mod=NONE
+     5..6 fg=Cyan bg=Reset mod=NONE
+     6..94 fg=Reset bg=Reset mod=NONE
+     94..95 fg=Cyan bg=Reset mod=NONE
+     95..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+14 |│    │  [✓] Station                                                                           │    │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..5 fg=Reset bg=Reset mod=NONE
+     5..8 fg=Cyan bg=Reset mod=NONE
+     8..9 fg=Reset bg=Reset mod=NONE
+     9..10 fg=LightGreen bg=Reset mod=BOLD
+     10..94 fg=Reset bg=Reset mod=NONE
+     94..95 fg=Cyan bg=Reset mod=NONE
+     95..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+15 |│    │      1 yes · 0 maybe · 0 no — yes: me                                                  │    │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..5 fg=Reset bg=Reset mod=NONE
+     5..6 fg=Cyan bg=Reset mod=NONE
+     6..44 fg=Gray bg=Reset mod=NONE
+     44..94 fg=Reset bg=Reset mod=NONE
+     94..95 fg=Cyan bg=Reset mod=NONE
+     95..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+16 |│    │▸ [?] Bridge                                                                            │    │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..5 fg=Reset bg=Reset mod=NONE
+     5..6 fg=Cyan bg=Reset mod=NONE
+     6..8 fg=Cyan bg=Rgb(40, 40, 60) mod=BOLD
+     8..9 fg=Reset bg=Rgb(40, 40, 60) mod=BOLD
+     9..10 fg=LightYellow bg=Rgb(40, 40, 60) mod=BOLD
+     10..18 fg=Reset bg=Rgb(40, 40, 60) mod=BOLD
+     18..94 fg=Reset bg=Reset mod=NONE
+     94..95 fg=Cyan bg=Reset mod=NONE
+     95..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+17 |│    │      0 yes · 1 maybe · 0 no — maybe: me                                                │    │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..5 fg=Reset bg=Reset mod=NONE
+     5..6 fg=Cyan bg=Reset mod=NONE
+     6..46 fg=Gray bg=Reset mod=NONE
+     46..94 fg=Reset bg=Reset mod=NONE
+     94..95 fg=Cyan bg=Reset mod=NONE
+     95..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+18 |│    │  [✗] Café                                                                              │    │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..5 fg=Reset bg=Reset mod=NONE
+     5..8 fg=Cyan bg=Reset mod=NONE
+     8..9 fg=Reset bg=Reset mod=NONE
+     9..10 fg=LightRed bg=Reset mod=BOLD
+     10..94 fg=Reset bg=Reset mod=NONE
+     94..95 fg=Cyan bg=Reset mod=NONE
+     95..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+19 |│    │      0 yes · 0 maybe · 1 no — no: me                                                   │    │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..5 fg=Reset bg=Reset mod=NONE
+     5..6 fg=Cyan bg=Reset mod=NONE
+     6..43 fg=Gray bg=Reset mod=NONE
+     43..94 fg=Reset bg=Reset mod=NONE
+     94..95 fg=Cyan bg=Reset mod=NONE
+     95..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+20 |│    │                                                                                        │    │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..5 fg=Reset bg=Reset mod=NONE
+     5..6 fg=Cyan bg=Reset mod=NONE
+     6..94 fg=Reset bg=Reset mod=NONE
+     94..95 fg=Cyan bg=Reset mod=NONE
+     95..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+21 |│    │↑↓ pick · y yes · m maybe · n no · Space cycles · u unmarks · c closes it (its maker)   │    │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..5 fg=Reset bg=Reset mod=NONE
+     5..6 fg=Cyan bg=Reset mod=NONE
+     6..92 fg=Reset bg=Reset mod=DIM
+     92..94 fg=Reset bg=Reset mod=NONE
+     94..95 fg=Cyan bg=Reset mod=NONE
+     95..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+22 |│    │· Esc                                                                                   │    │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..5 fg=Reset bg=Reset mod=NONE
+     5..6 fg=Cyan bg=Reset mod=NONE
+     6..11 fg=Reset bg=Reset mod=DIM
+     11..94 fg=Reset bg=Reset mod=NONE
+     94..95 fg=Cyan bg=Reset mod=NONE
+     95..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+23 |│    ╰────────────────────────────────────────────────────────────────────────────────────────╯    │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..5 fg=Reset bg=Reset mod=NONE
+     5..95 fg=Cyan bg=Reset mod=NONE
+     95..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+24 |│                        ││                                                                        │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..27 fg=DarkGray bg=Reset mod=NONE
+     27..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+25 |│                        ││                                                                        │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..27 fg=DarkGray bg=Reset mod=NONE
+     27..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+26 |│                        ││                                                                        │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..27 fg=DarkGray bg=Reset mod=NONE
+     27..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+27 |│                        ││                                                                        │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..27 fg=DarkGray bg=Reset mod=NONE
+     27..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+28 |│                        ││                                                                        │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..27 fg=DarkGray bg=Reset mod=NONE
+     27..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+29 |│                        │╰────────────────────────────────────────────────────────────────────────╯|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..100 fg=DarkGray bg=Reset mod=NONE
+30 |│                        │╭ Message ───────────────────────────────────────────────────────────────╮|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..100 fg=DarkGray bg=Reset mod=NONE
+31 |│                        ││ Write a message: Enter sends, Alt+Enter starts a new line              │|
+     0..1 fg=DarkGray bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..27 fg=DarkGray bg=Reset mod=NONE
+     27..28 fg=DarkGray bg=Reset mod=REVERSED
+     28..85 fg=DarkGray bg=Reset mod=NONE
+     85..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+32 |╰────────────────────────╯╰────────────────────────────────────────────────────────────────────────╯|
+     0..100 fg=DarkGray bg=Reset mod=NONE
+33 | ● online  Sent to walks.                                                                   F1 help |
+     0..3 fg=Green bg=Reset mod=NONE
+     3..11 fg=Reset bg=Reset mod=NONE
+     11..25 fg=Gray bg=Reset mod=NONE
+     25..91 fg=Reset bg=Reset mod=NONE
+     91..100 fg=Reset bg=Reset mod=DIM
+== joining
+ 0 |╭ Groups ────────────────╮╭ neighbours ────────────────────────────────────────────────────────────╮|
+     0..26 fg=Cyan bg=Reset mod=NONE
+     26..27 fg=DarkGray bg=Reset mod=NONE
+     27..39 fg=DarkGray bg=Reset mod=BOLD
+     39..100 fg=DarkGray bg=Reset mod=NONE
+ 1 |│  book club (2)         ││Joining neighbours                                                      │|
+     0..1 fg=Cyan bg=Reset mod=NONE
+     1..3 fg=Reset bg=Reset mod=NONE
+     3..12 fg=White bg=Reset mod=NONE
+     12..16 fg=Yellow bg=Reset mod=NONE
+     16..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=Cyan bg=Reset mod=NONE
+     26..27 fg=DarkGray bg=Reset mod=NONE
+     27..35 fg=Reset bg=Reset mod=NONE
+     35..45 fg=Reset bg=Reset mod=BOLD
+     45..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+ 2 |│  walks                 ││                                                                        │|
+     0..1 fg=Cyan bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=Cyan bg=Reset mod=NONE
+     26..27 fg=DarkGray bg=Reset mod=NONE
+     27..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+ 3 |│▸ … neighbours          ││Making a voucher to join with: a round trip through the network, which  │|
+     0..1 fg=Cyan bg=Reset mod=NONE
+     1..3 fg=Reset bg=Rgb(40, 40, 60) mod=NONE
+     3..5 fg=Yellow bg=Rgb(40, 40, 60) mod=NONE
+     5..15 fg=Reset bg=Rgb(40, 40, 60) mod=BOLD
+     15..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=Cyan bg=Reset mod=NONE
+     26..27 fg=DarkGray bg=Reset mod=NONE
+     27..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+ 4 |│                        ││can take a minute…                                                      │|
+     0..1 fg=Cyan bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=Cyan bg=Reset mod=NONE
+     26..27 fg=DarkGray bg=Reset mod=NONE
+     27..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+ 5 |│                        ││                                                                        │|
+     0..1 fg=Cyan bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=Cyan bg=Reset mod=NONE
+     26..27 fg=DarkGray bg=Reset mod=NONE
+     27..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+ 6 |│                        ││                                                                        │|
+     0..1 fg=Cyan bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=Cyan bg=Reset mod=NONE
+     26..27 fg=DarkGray bg=Reset mod=NONE
+     27..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+ 7 |│                        ││                                                                        │|
+     0..1 fg=Cyan bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=Cyan bg=Reset mod=NONE
+     26..27 fg=DarkGray bg=Reset mod=NONE
+     27..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+ 8 |│                        ││                                                                        │|
+     0..1 fg=Cyan bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=Cyan bg=Reset mod=NONE
+     26..27 fg=DarkGray bg=Reset mod=NONE
+     27..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+ 9 |│                        ││                                                                        │|
+     0..1 fg=Cyan bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=Cyan bg=Reset mod=NONE
+     26..27 fg=DarkGray bg=Reset mod=NONE
+     27..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+10 |│                        ││                                                                        │|
+     0..1 fg=Cyan bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=Cyan bg=Reset mod=NONE
+     26..27 fg=DarkGray bg=Reset mod=NONE
+     27..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+11 |│                        ││                                                                        │|
+     0..1 fg=Cyan bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=Cyan bg=Reset mod=NONE
+     26..27 fg=DarkGray bg=Reset mod=NONE
+     27..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+12 |│                        ││                                                                        │|
+     0..1 fg=Cyan bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=Cyan bg=Reset mod=NONE
+     26..27 fg=DarkGray bg=Reset mod=NONE
+     27..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+13 |│                        ││                                                                        │|
+     0..1 fg=Cyan bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=Cyan bg=Reset mod=NONE
+     26..27 fg=DarkGray bg=Reset mod=NONE
+     27..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+14 |│                        ││                                                                        │|
+     0..1 fg=Cyan bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=Cyan bg=Reset mod=NONE
+     26..27 fg=DarkGray bg=Reset mod=NONE
+     27..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+15 |│                        ││                                                                        │|
+     0..1 fg=Cyan bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=Cyan bg=Reset mod=NONE
+     26..27 fg=DarkGray bg=Reset mod=NONE
+     27..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+16 |│                        ││                                                                        │|
+     0..1 fg=Cyan bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=Cyan bg=Reset mod=NONE
+     26..27 fg=DarkGray bg=Reset mod=NONE
+     27..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+17 |│                        ││                                                                        │|
+     0..1 fg=Cyan bg=Reset mod=NONE
+     1..25 fg=Reset bg=Reset mod=NONE
+     25..26 fg=Cyan bg=Reset mod=NONE
+     26..27 fg=DarkGray bg=Reset mod=NONE
+     27..99 fg=Reset bg=Reset mod=NONE
+     99..100 fg=DarkGray bg=Reset mod=NONE
+18 |╰────────────────────────╯╰────────────────────────────────────────────────────────────────────────╯|
+     0..26 fg=Cyan bg=Reset mod=NONE
+     26..100 fg=DarkGray bg=Reset mod=NONE
+19 | ● online  Sent to walks.                                                                   F1 help |
+     0..3 fg=Green bg=Reset mod=NONE
+     3..11 fg=Reset bg=Reset mod=NONE
+     11..25 fg=Gray bg=Reset mod=NONE
+     25..91 fg=Reset bg=Reset mod=NONE
+     91..100 fg=Reset bg=Reset mod=DIM
