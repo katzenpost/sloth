@@ -1,0 +1,224 @@
+use std::path::PathBuf;
+
+use sloth::backend::{Keys, Source};
+use zeroize::Zeroizing;
+
+const USAGE: &str = "usage: sloth [--transport mixnet|reticulum] [--daemon ADDRESS] [--replica HOST:PORT]
+             [--box-size N] [--data DIR] [--files DIR] [--name NAME] [--wire-version 3|4|5]
+             [--passphrase-file FILE] [--sim SOCKET | --memory]
+
+  --transport T     how Pigeonhole is reached: mixnet, the Katzenpost mixnet through kpclientd
+                    (default), or reticulum, a Reticulum mesh in pure Rust
+  --daemon ADDRESS  mixnet: kpclientd's thin client socket: @name, a path, or host:port
+                    (default @katzenpost)
+  --replica HOST:PORT  reticulum: a replica's Reticulum TCP interface (namenlos's: 162.220.11.225:4242)
+  --box-size N      reticulum: the box plaintext size (default namenlos's, 1549)
+  --data DIR        keep the sealed state in DIR (default $XDG_DATA_HOME/sloth)
+  --files DIR       save received files in DIR/received (default ~/sloth)
+  --name NAME       your name in groups, on the first start
+  --wire-version N  the katzenqt1 wire version written and minted: 3, 4 (default) or 5
+  --passphrase-file FILE  read the passphrase that seals the state from FILE's first line
+                    instead of asking for it
+  --sim SOCKET      for testing: pigeonhole-sim at SOCKET instead of a transport
+  --memory          for testing: an in-memory Pigeonhole; nothing leaves this process";
+
+fn main() {
+    let mut daemon = None;
+    let mut source = None;
+    let mut data = None;
+    let mut files = None;
+    let mut name = None;
+    let mut wire_version = 4;
+    let mut replica: Option<String> = None;
+    let mut transport = "mixnet".to_string();
+    let mut box_size = sloth::mesh::BOX_SIZE;
+    let mut passphrase_file: Option<PathBuf> = None;
+    let mut seen = Vec::new();
+    let mut args = std::env::args().skip(1);
+    while let Some(a) = args.next() {
+        let mut value = || {
+            args.next().unwrap_or_else(|| {
+                eprintln!("{a} needs a value\n{USAGE}");
+                std::process::exit(2)
+            })
+        };
+        seen.push(a.clone());
+        match a.as_str() {
+            "--transport" => transport = value(),
+            "--daemon" => daemon = Some(value()),
+            "--sim" => source = Some(Source::SimSocket(value().into())),
+            "--memory" => source = Some(Source::Memory(Default::default())),
+            "--data" => data = Some(PathBuf::from(value())),
+            "--files" => files = Some(PathBuf::from(value())),
+            "--name" => name = Some(value()),
+            "--passphrase-file" => passphrase_file = Some(PathBuf::from(value())),
+            "--wire-version" => match value().as_str() {
+                "3" => wire_version = 3,
+                "4" => wire_version = 4,
+                "5" => wire_version = 5,
+                v => fail(&format!("--wire-version is 3, 4 or 5, not {v}")),
+            },
+            "--replica" => replica = Some(value()),
+            "--box-size" => {
+                let v = value();
+                box_size = v.parse().unwrap_or_else(|_| fail(&format!("--box-size is a number of bytes, not {v}")));
+            }
+            "-h" | "--help" => {
+                println!("{USAGE}");
+                return;
+            }
+            _ => fail(&format!("unknown argument {a}")),
+        }
+    }
+    if let Err(e) = check(&transport, &seen) {
+        fail(&e);
+    }
+    if transport == "reticulum" {
+        let r = replica.expect("checked");
+        if let Err(e) = sloth::mesh::host_port(&r) {
+            fail(&e);
+        }
+        source = Some(mesh_source(r, box_size).unwrap_or_else(|e| fail(&e)));
+    }
+    let data_dir = data.unwrap_or_else(|| dirs::data_dir().unwrap_or_else(|| PathBuf::from(".")).join("sloth"));
+    let state_dir = data_dir.join("state");
+    let first = !sloth::keys::exists(&state_dir);
+    let name = match name {
+        Some(n) => n,
+        None if first => ask_name(),
+        // The state has the name; this one is only for a state without one.
+        None => String::new(),
+    };
+    let key = match unlock(&state_dir, first, passphrase_file.as_deref()) {
+        Ok(k) => k,
+        Err(e) => {
+            eprintln!("sloth: {e}");
+            std::process::exit(1);
+        }
+    };
+    let setup = sloth::ui::Setup {
+        source: source.unwrap_or_else(|| Source::Daemon(daemon.unwrap_or_else(|| "@katzenpost".into()))),
+        state_dir,
+        cache_dir: data_dir.join("cache"),
+        files_dir: files.unwrap_or_else(|| dirs::home_dir().unwrap_or_else(|| PathBuf::from(".")).join("sloth")),
+        name,
+        keys: Keys::Given(key),
+        wire_version,
+    };
+    if let Err(e) = sloth::ui::run(setup) {
+        eprintln!("sloth: {e}");
+        std::process::exit(1);
+    }
+}
+
+fn fail(e: &str) -> ! {
+    eprintln!("{e}\n{USAGE}");
+    std::process::exit(2)
+}
+
+#[cfg(not(target_os = "openbsd"))]
+fn mesh_source(replica: String, box_size: usize) -> Result<Source, String> {
+    Ok(Source::Mesh(replica, box_size))
+}
+
+#[cfg(target_os = "openbsd")]
+fn mesh_source(_: String, _: usize) -> Result<Source, String> {
+    Err("this sloth was built without the Rust Reticulum, which does not build on OpenBSD; use the mixnet".into())
+}
+
+fn ask_name() -> String {
+    use std::io::Write;
+    loop {
+        print!("Your name in groups: ");
+        let _ = std::io::stdout().flush();
+        let mut s = String::new();
+        if std::io::stdin().read_line(&mut s).unwrap_or(0) == 0 {
+            std::process::exit(1);
+        }
+        let n = sloth::text::identifier(s.trim(), sloth::text::NAME_MAX);
+        if !n.is_empty() {
+            return n;
+        }
+    }
+}
+
+/// The key that seals the state, unwrapped with the passphrase: asked for (twice on the first
+/// start), or read from `file`.
+fn unlock(state_dir: &std::path::Path, first: bool, file: Option<&std::path::Path>) -> Result<pigeonhole_protocols::secret::Secret, String> {
+    let rt = tokio::runtime::Builder::new_current_thread().build().map_err(|e| e.to_string())?;
+    for _ in 0..3 {
+        let pass = match file {
+            Some(f) => {
+                let s = Zeroizing::new(std::fs::read_to_string(f).map_err(|e| format!("{}: {e}", f.display()))?);
+                Zeroizing::new(s.lines().next().unwrap_or_default().to_string())
+            }
+            None if first => {
+                println!("sloth keeps your chats sealed with a key that this passphrase unlocks.");
+                let a = Zeroizing::new(rpassword::prompt_password("New passphrase: ").map_err(|e| e.to_string())?);
+                let b = Zeroizing::new(rpassword::prompt_password("Again: ").map_err(|e| e.to_string())?);
+                if *a != *b {
+                    eprintln!("The two differ; once more.");
+                    continue;
+                }
+                a
+            }
+            None => Zeroizing::new(rpassword::prompt_password("Passphrase: ").map_err(|e| e.to_string())?),
+        };
+        if pass.is_empty() {
+            eprintln!("The passphrase can't be empty.");
+            if file.is_some() {
+                break;
+            }
+            continue;
+        }
+        match rt.block_on(sloth::keys::open(&Keys::Passphrase(pass), state_dir)) {
+            Ok(Some(k)) => return Ok(k),
+            Ok(None) => unreachable!("a passphrase gives a key"),
+            Err(e) if sloth::keys::is_wrong(&e) && file.is_none() => eprintln!("{e}."),
+            Err(e) => return Err(e),
+        }
+    }
+    Err("no passphrase that opens your chats was given".into())
+}
+
+/// Refuses flags that do not go with `transport` or with each other, `seen` being every flag given.
+fn check(transport: &str, seen: &[String]) -> Result<(), String> {
+    let has = |f: &str| seen.iter().any(|s| s == f);
+    let refused: &[&str] = match transport {
+        "mixnet" => &["--replica", "--box-size"],
+        "reticulum" => &["--daemon"],
+        t => return Err(format!("--transport is mixnet or reticulum, not {t}")),
+    };
+    if let Some(f) = refused.iter().find(|f| has(f)) {
+        return Err(format!("{f} does not go with --transport {transport}"));
+    }
+    if (has("--sim") || has("--memory")) && has("--transport") {
+        return Err("--sim and --memory take the place of a transport; give no --transport".into());
+    }
+    if has("--sim") && has("--memory") {
+        return Err("--sim and --memory are two test sources; give one".into());
+    }
+    if transport == "reticulum" && !has("--replica") {
+        return Err("--transport reticulum needs --replica HOST:PORT".into());
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::check;
+
+    fn ok(t: &str, flags: &[&str]) -> bool {
+        check(t, &flags.iter().map(|f| f.to_string()).collect::<Vec<_>>()).is_ok()
+    }
+
+    #[test]
+    fn refuses_flags_that_do_not_go_together() {
+        assert!(ok("mixnet", &[]) && ok("mixnet", &["--daemon"]) && ok("mixnet", &["--sim"]));
+        assert!(ok("reticulum", &["--transport", "--replica", "--box-size"]));
+        assert!(!ok("mixnet", &["--replica"]) && !ok("mixnet", &["--box-size"]));
+        assert!(!ok("mixnet", &["--transport", "--memory"]) && !ok("mixnet", &["--sim", "--memory"]));
+        assert!(!ok("reticulum", &["--transport"]) && !ok("reticulum", &["--transport", "--replica", "--daemon"]));
+        assert!(!ok("tor", &["--transport"]));
+    }
+}

@@ -10,4 +10,5 @@ pub mod qr;
 pub mod shrink;
 pub mod sound;
 pub mod text;
+pub mod ui;
 pub mod voice;
