@@ -1,0 +1,22 @@
+[package]
+name = "sloth-hushphone-interop"
+version = "0.0.0"
+edition = "2024"
+license = "AGPL-3.0-only"
+publish = false
+description = "The real hushphone, driven through its UI's actions, against sloth over pigeonhole-sim: scripts/interop-hushphone.sh runs the two"
+
+# Its own workspace: sloth's builds and tests never build hushphone.
+[workspace]
+
+[dev-dependencies]
+hushphone = { git = "https://github.com/katzenpost/hushphone", rev = "39b52c639571c12102d3117f7cd571e44565be29" }
+# hushphone 0.3.7's revision, for the key type it takes.
+pigeonhole_protocols = { git = "https://github.com/katzenpost/pigeonhole_protocols", rev = "6c87a34d5d40ae42e27faa8dcf5132b75f0f2d2b" }
+slint = "=1.18.1"
+i-slint-backend-testing = "=1.18.1"
+tokio = { version = "1", features = ["sync"] }
+
+# hushphone's cpal, as sloth's is: sndio's or OSS's host on the BSDs.
+[patch.crates-io]
+cpal = { git = "https://github.com/katzenpost/hushphone", rev = "39b52c639571c12102d3117f7cd571e44565be29" }

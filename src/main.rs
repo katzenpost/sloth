@@ -15,7 +15,8 @@ const USAGE: &str = "usage: sloth [--transport mixnet|reticulum] [--daemon ADDRE
   --box-size N      reticulum: the box plaintext size (default namenlos's, 1549)
   --data DIR        keep the sealed state in DIR (default $XDG_DATA_HOME/sloth)
   --files DIR       save received files in DIR/received (default ~/sloth)
-  --name NAME       your name in groups, on the first start
+  --name NAME       your name in groups: given on the first start, or changed on a later
+                    one (for groups made or joined from then on)
   --wire-version N  the katzenqt1 wire version written and minted: 3, 4 (default) or 5
   --passphrase-file FILE  read the passphrase that seals the state from FILE's first line
                     instead of asking for it
@@ -50,7 +51,13 @@ fn main() {
             "--memory" => source = Some(Source::Memory(Default::default())),
             "--data" => data = Some(PathBuf::from(value())),
             "--files" => files = Some(PathBuf::from(value())),
-            "--name" => name = Some(value()),
+            "--name" => {
+                let n = sloth::name::clean(&value());
+                if n.is_empty() {
+                    fail("--name needs a name that shows");
+                }
+                name = Some(n);
+            }
             "--passphrase-file" => passphrase_file = Some(PathBuf::from(value())),
             "--wire-version" => match value().as_str() {
                 "3" => wire_version = 3,
@@ -83,11 +90,12 @@ fn main() {
     let data_dir = data.unwrap_or_else(|| dirs::data_dir().unwrap_or_else(|| PathBuf::from(".")).join("sloth"));
     let state_dir = data_dir.join("state");
     let first = !sloth::keys::exists(&state_dir);
+    // Asked for before the passphrase on the first start; on a later one only if the state has
+    // no name, once it is open. settle keeps the name in the state at once.
     let name = match name {
-        Some(n) => n,
-        None if first => ask_name(),
-        // The state has the name; this one is only for a state without one.
-        None => String::new(),
+        Some(n) => Some(n),
+        None if first => Some(ask_name()),
+        None => None,
     };
     let key = match unlock(&state_dir, first, passphrase_file.as_deref()) {
         Ok(k) => k,
@@ -96,6 +104,10 @@ fn main() {
             std::process::exit(1);
         }
     };
+    let name = sloth::name::settle(&state_dir, Some(&key), name.as_deref(), &mut ask_name).unwrap_or_else(|e| {
+        eprintln!("sloth: {e}");
+        std::process::exit(1)
+    });
     let setup = sloth::ui::Setup {
         source: source.unwrap_or_else(|| Source::Daemon(daemon.unwrap_or_else(|| "@katzenpost".into()))),
         state_dir,
@@ -135,7 +147,7 @@ fn ask_name() -> String {
         if std::io::stdin().read_line(&mut s).unwrap_or(0) == 0 {
             std::process::exit(1);
         }
-        let n = sloth::text::identifier(s.trim(), sloth::text::NAME_MAX);
+        let n = sloth::name::clean(&s);
         if !n.is_empty() {
             return n;
         }

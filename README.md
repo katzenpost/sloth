@@ -52,6 +52,12 @@ less once running. Online, use namenlos: run kpclientd with namenlos's
 `client.toml` (katzenpost/kno, `data/networks/namenlos/.generated/configs/client.toml`) and give
 its `[Listen]` address. Each write is a mixnet round trip, so the test takes ten minutes or so.
 
+`scripts/interop-hushphone.sh` runs sloth beside the real hushphone (0.3.7, built from
+`interop/hushphone`) over pigeonhole-sim, offline: each joins a group the other made, by
+voucher, with sloth started once or started again before it makes or joins the group, and
+hushphone must show sloth by the name it was given. It needs Go for pigeonhole-sim (or
+`PIGEONHOLE_SIM=/path/to/pigeonhole-sim`); hushphone's first build takes a while.
+
 ## Run
 
 On the mixnet, through the client daemon kpclientd, as hushphone does:
@@ -64,9 +70,12 @@ default is `@katzenpost`. On a Reticulum mesh, through a replica's TCP interface
 
     sloth --transport reticulum --replica 162.220.11.225:4242
 
-The first start asks for your name and a passphrase. Your chats are kept sealed under
-`$XDG_DATA_HOME/sloth/state`, with a random key wrapped by one derived from the passphrase
-(Argon2id) in `state.key`; nothing is kept unsealed. `sloth --help` lists every flag.
+The first start asks for your name, the one others in your groups see, and a passphrase.
+`--name` gives the name instead, or changes it on a later start for the groups you make or join
+from then on; a state an earlier sloth left without a name asks for one. Your
+chats are kept sealed under `$XDG_DATA_HOME/sloth/state`, with a random key wrapped by one
+derived from the passphrase (Argon2id) in `state.key`; nothing is kept unsealed. `sloth --help`
+lists every flag.
 
 Received files are saved, when you ask, into `~/sloth/received/` (`--files` moves it).
 
