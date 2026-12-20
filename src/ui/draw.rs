@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use chrono::{DateTime, Local, TimeZone};
 use pigeonhole_protocols::protocols::katzenqt1::client::LineView;
 use pigeonhole_protocols::protocols::katzenqt1::engine::{Status, parse_voucher_code, plain};
+use pigeonhole_protocols::protocols::katzenqt1::tally::{Mode, Outcome, PollView, voter_id};
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect, Size};
 use ratatui::style::{Color, Modifier, Style, Stylize};
@@ -256,11 +257,24 @@ fn items(app: &App, screen: &Screen, c: &ChatState, width: u16, want: &mut Vec<S
     let now = Local::now();
     let names = shown_names(c);
     let text_w = width.saturating_sub(3) as usize;
+    let voters = voter_names(c, &names);
     let mut out = Vec::new();
-    for l in &c.lines {
+    for l in c.shown() {
         let id = l.line.id;
         let picked = app.cursor == Some(id) && app.focus == Focus::Messages;
         let gutter = if picked { Span::styled("▌ ", Style::default().fg(Color::Cyan)) } else { Span::raw("  ") };
+        // A poll, shown at the line that brought it; its votes and closes are not shown.
+        if let Some(poll) = c.polls.at(id).and_then(|p| p.view()) {
+            out.push((id, Item::Text(header(l, &names, now, gutter.clone()))));
+            let mine = c.polls.mine(id);
+            let me = c.view.as_ref().map(|v| voter_id(&v.me)).unwrap_or_default();
+            for row in poll_rows(&poll, &mine, &voters, me, text_w, picked) {
+                let mut spans = vec![gutter.clone()];
+                spans.extend(row.spans);
+                out.push((id, Item::Text(Line::from(spans))));
+            }
+            continue;
+        }
         if let Some(n) = &l.line.notice {
             for (i, row) in wrap(&crate::text::terminal(&plain(n)).0, text_w.saturating_sub(2)).into_iter().enumerate() {
                 let lead = if i == 0 { "— " } else { "  " };
@@ -321,6 +335,95 @@ fn items(app: &App, screen: &Screen, c: &ChatState, width: u16, want: &mut Vec<S
                 }
             }
         }
+    }
+    out
+}
+
+/// Who each voter id is: the members' names, and "me", as our own lines are headed.
+fn voter_names(c: &ChatState, names: &HashMap<Vec<u8>, String>) -> HashMap<[u8; 16], String> {
+    let mut out: HashMap<[u8; 16], String> = names.iter().map(|(k, n)| (voter_id(k), n.clone())).collect();
+    if let Some(v) = &c.view {
+        out.insert(voter_id(&v.me), "me".into());
+    }
+    out
+}
+
+fn voter_name(voters: &HashMap<[u8; 16], String>, v: &[u8; 16]) -> String {
+    voters.get(v).cloned().unwrap_or_else(|| format!("? {}", hex::encode(&v[..3])))
+}
+
+/// How an availability is marked: ours on each option, and in the counts.
+fn mark(a: Option<&str>) -> (&'static str, Color) {
+    match a {
+        Some("yes") => ("✓", Color::LightGreen),
+        Some("maybe") => ("?", Color::LightYellow),
+        Some("no") => ("✗", Color::LightRed),
+        _ => (" ", Color::DarkGray),
+    }
+}
+
+/// An option's counts: yes and no, with maybe between in an availability poll.
+fn counts(poll: &PollView, o: &pigeonhole_protocols::protocols::katzenqt1::tally::Count) -> String {
+    match poll.mode {
+        Mode::Approval => format!("{} yes · {} no", o.yes, o.no),
+        Mode::Availability => format!("{} yes · {} maybe · {} no", o.yes, o.maybe, o.no),
+    }
+}
+
+/// A poll's state, and once closed, its outcome.
+fn poll_state(poll: &PollView) -> String {
+    if !poll.closed {
+        return "open".into();
+    }
+    match poll.outcome() {
+        Outcome::Winner(w) => format!("closed: {} wins", crate::text::identifier(&w, 40)),
+        Outcome::Tie(t) => {
+            format!("closed: a tie, {}", t.iter().map(|o| crate::text::identifier(o, 20)).collect::<Vec<_>>().join(", "))
+        }
+        Outcome::NoWinner => "closed: no option has a yes".into(),
+    }
+}
+
+/// A poll in the messages: its topic, mode and state, each option with our vote and its counts,
+/// and who has voted.
+fn poll_rows(poll: &PollView, mine: &[(String, String)], voters: &HashMap<[u8; 16], String>, me: [u8; 16], width: usize, picked: bool) -> Vec<Line<'static>> {
+    let accent = Style::default().fg(Color::LightMagenta);
+    let mut out = Vec::new();
+    let mut title = vec![Span::styled("▣ poll", accent.add_modifier(Modifier::BOLD)), Span::styled(format!(" · {} · {}", poll.mode.name(), poll_state(poll)), Style::default().fg(Color::DarkGray))];
+    if let Some(c) = &poll.creator {
+        title.push(Span::styled(format!(" · by {}", voter_name(voters, c)), Style::default().fg(Color::DarkGray)));
+    }
+    out.push(Line::from(title));
+    for row in wrap(&crate::text::identifier(&poll.topic, crate::polls::TOPIC_MAX * 2), width.saturating_sub(2)) {
+        out.push(Line::from(vec![Span::styled("│ ", accent), Span::styled(row, Style::default().add_modifier(Modifier::BOLD))]));
+    }
+    let names: Vec<String> = poll.options.iter().map(|o| crate::text::identifier(&o.text, 40)).collect();
+    let name_w = names.iter().map(|n| n.width()).max().unwrap_or(0).min(width.saturating_sub(30).max(8));
+    for (i, (o, name)) in poll.options.iter().zip(&names).enumerate() {
+        let (m, colour) = mark(mine.iter().find(|(s, _)| *s == o.id).map(|(_, a)| a.as_str()));
+        let number = if i < 9 { format!("{} ", i + 1) } else { "  ".into() };
+        let name = clip(name, name_w);
+        let pad = " ".repeat(name_w.saturating_sub(name.width()));
+        out.push(Line::from(vec![
+            Span::styled("│ ", accent),
+            Span::styled(number, Style::default().fg(Color::DarkGray)),
+            Span::raw("["),
+            Span::styled(m, Style::default().fg(colour).add_modifier(Modifier::BOLD)),
+            Span::raw("] "),
+            Span::raw(format!("{name}{pad}  ")),
+            Span::styled(counts(poll, o), Style::default().fg(Color::Gray)),
+        ]));
+    }
+    let who: Vec<String> = poll.ballots.iter().map(|b| voter_name(voters, &b.voter)).collect();
+    let mut foot = if who.is_empty() { "no votes yet".to_string() } else { format!("voted: {}", who.join(", ")) };
+    if picked && !poll.closed {
+        foot.push_str(" · Enter votes, 1-9 cycles an option");
+        if poll.may_close(&me) {
+            foot.push_str(", c closes");
+        }
+    }
+    for row in wrap(&foot, width.saturating_sub(2)) {
+        out.push(Line::from(vec![Span::styled("└ ", accent), Span::styled(row, Style::default().fg(Color::DarkGray))]));
     }
     out
 }
@@ -576,6 +679,8 @@ fn draw_overlay(f: &mut Frame, app: &mut App, screen: &mut Screen) {
                 PromptKind::Invite(_) => " Add a member ",
                 PromptKind::Attach(_) => " Send a file ",
                 PromptKind::Rename(_) => " Rename the group ",
+                PromptKind::Poll(_, Mode::Approval) => " Make a poll: yes/no (Tab switches) ",
+                PromptKind::Poll(_, Mode::Availability) => " Make a poll: yes/maybe/no (Tab switches) ",
             };
             let w = 80.min(area.width);
             let hint_rows = wrap(&p.hint, w.saturating_sub(4) as usize).len() as u16;
@@ -612,8 +717,77 @@ fn draw_overlay(f: &mut Frame, app: &mut App, screen: &mut Screen) {
                 }
             }
         }
+        Some(Overlay::Poll { chat, line, option }) => {
+            let (line, option) = (*line, *option);
+            let Some(c) = app.chats.get(chat.as_str()) else { return };
+            let Some(poll) = c.polls.at(line).and_then(|p| p.view()) else { return };
+            let voters = voter_names(c, &shown_names(c));
+            let mine = c.polls.mine(line);
+            let w = 90.min(area.width);
+            let lines = poll_detail(&poll, &mine, &voters, option, w.saturating_sub(4) as usize);
+            let r = centered(area, w, lines.len() as u16 + 2);
+            f.render_widget(Clear, r);
+            f.render_widget(Paragraph::new(lines).block(border(true).title(" Poll — Esc closes ")), r);
+        }
         None => {}
     }
+}
+
+/// A poll to vote in: each option with our vote, its counts and who chose what, the one picked
+/// marked, and the keys.
+fn poll_detail(poll: &PollView, mine: &[(String, String)], voters: &HashMap<[u8; 16], String>, picked: usize, width: usize) -> Vec<Line<'static>> {
+    let mut out: Vec<Line> = wrap(&crate::text::identifier(&poll.topic, crate::polls::TOPIC_MAX * 2), width)
+        .into_iter()
+        .map(|r| Line::from(Span::styled(r, Style::default().add_modifier(Modifier::BOLD))))
+        .collect();
+    let by = poll.creator.map(|c| format!(" · made by {}", voter_name(voters, &c))).unwrap_or_default();
+    out.push(Line::from(format!("{} · {}{by}", poll.mode.name(), poll_state(poll))).dim());
+    out.push(Line::from(""));
+    for (i, o) in poll.options.iter().enumerate() {
+        let (m, colour) = mark(mine.iter().find(|(s, _)| *s == o.id).map(|(_, a)| a.as_str()));
+        let here = i == picked;
+        let mut style = Style::default();
+        if here {
+            style = style.add_modifier(Modifier::BOLD).bg(Color::Rgb(40, 40, 60));
+        }
+        out.push(
+            Line::from(vec![
+                Span::styled(if here { "▸ " } else { "  " }, Style::default().fg(Color::Cyan)),
+                Span::raw("["),
+                Span::styled(m, Style::default().fg(colour).add_modifier(Modifier::BOLD)),
+                Span::raw("] "),
+                Span::raw(clip(&crate::text::identifier(&o.text, crate::polls::OPTION_MAX * 2), width.saturating_sub(8))),
+            ])
+            .style(style),
+        );
+        // Who chose what; a voter who left the option out counts as no.
+        let mut by_choice: Vec<(&str, Vec<String>)> = poll.mode.domain().iter().map(|a| (*a, Vec::new())).collect();
+        for b in &poll.ballots {
+            let a = b.choice.iter().find(|(s, _)| *s == o.id).map_or("no", |(_, a)| a.as_str());
+            if let Some((_, who)) = by_choice.iter_mut().find(|(d, _)| *d == a) {
+                who.push(voter_name(voters, &b.voter));
+            }
+        }
+        let who: Vec<String> = by_choice.into_iter().filter(|(_, w)| !w.is_empty()).map(|(a, w)| format!("{a}: {}", w.join(", "))).collect();
+        let detail = if who.is_empty() { counts(poll, o) } else { format!("{} — {}", counts(poll, o), who.join("; ")) };
+        for row in wrap(&detail, width.saturating_sub(6)) {
+            out.push(Line::from(Span::styled(format!("      {row}"), Style::default().fg(Color::Gray))));
+        }
+    }
+    out.push(Line::from(""));
+    let keys = if poll.closed {
+        "Closed: no more votes. Esc closes.".to_string()
+    } else {
+        let set = match poll.mode {
+            Mode::Approval => "y yes · n no",
+            Mode::Availability => "y yes · m maybe · n no",
+        };
+        format!("↑↓ pick · {set} · Space cycles · u unmarks · c closes it (its maker) · Esc")
+    };
+    for row in wrap(&keys, width) {
+        out.push(Line::from(row).dim());
+    }
+    out
 }
 
 #[cfg(test)]

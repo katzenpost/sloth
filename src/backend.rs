@@ -13,6 +13,7 @@ use pigeonhole_protocols::protocols::katzenqt1::client::sealed_file::{seal_file,
 use pigeonhole_protocols::protocols::katzenqt1::client::store::{Options, Store, StoreFiles};
 use pigeonhole_protocols::protocols::katzenqt1::client::{ChatView, Client, ClientError, Config, Files, LineView, MemberView};
 use pigeonhole_protocols::protocols::katzenqt1::engine::{Chat, ChatId, Line};
+use pigeonhole_protocols::protocols::katzenqt1::wire::Tally;
 use pigeonhole_protocols::secret::Secret;
 use pigeonhole_protocols::transport::Backend;
 use pigeonhole_protocols::transport::remote::Remote;
@@ -159,6 +160,8 @@ pub enum Cmd {
     Cancel(ChatId),
     Clear(ChatId),
     Rename(ChatId, String),
+    /// A tally message: a new poll, a vote, a close, or a sync request or response.
+    Tally(ChatId, Tally),
 }
 
 #[derive(Debug)]
@@ -553,6 +556,7 @@ async fn carry_out(c: &Client, cmd: Cmd, s: &mut Serving<'_>, tell: &impl Fn(Upd
             c.rename(&id, &to).await?;
             send_chat(c, &id, usize::MAX, Vec::new(), s, tell).await;
         }
+        Cmd::Tally(id, t) => c.send_tally(&id, t).await?,
     }
     Ok(())
 }

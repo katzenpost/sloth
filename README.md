@@ -3,8 +3,13 @@
 A terminal group chat client for Pigeonhole (katzenqt1) over the Katzenpost mixnet or a Reticulum
 mesh: the terminal sibling of [hushphone](https://github.com/katzenpost/hushphone). Its groups are
 the same ones hushphone, katzenqt, jam, frank_chat and katzenrns use. Chats carry inline pictures,
-sound clips and files; members join by voucher, handed over as text, as a QR code drawn in the
-terminal, or by sound (ggwave, as hushphone and the T-Deck play it).
+sound clips, files and polls; members join by voucher, handed over as text, as a QR code drawn in
+the terminal, or by sound (ggwave, as hushphone and the T-Deck play it).
+
+Polls are katzenqt's: yes/no (approval) or yes/maybe/no (availability), read and written by
+pigeonhole_protocols' katzenqt1 tally module. A poll shows in the chat with each option's counts
+and who has voted; members change their votes, its maker closes it, and a member who joined after
+it was made asks for it, by the module's sync request, once they read a vote in it.
 
 sloth is built on [pigeonhole_protocols](https://github.com/katzenpost/pigeonhole_protocols)'
 katzenqt1 client, with UI-free parts of hushphone (the client runtime, sealed state, voice clips,
@@ -24,7 +29,8 @@ mesh), untried there so far.
 
 runs the unit tests, and two sloths in one process over pigeonhole_protocols' in-memory
 Pigeonhole, driven by their keys and drawn with ratatui's TestBackend: one creates a group, the
-other joins by voucher, and they exchange text, a picture, a file and a voice clip.
+other joins by voucher, and they exchange text, a picture, a file and a voice clip, then make,
+vote in, revote in and close a poll; and a third who joins late gets the poll by sync request.
 
 The same test runs against a real mixnet through kpclientd, given its thin-client address:
 
@@ -87,8 +93,11 @@ Received files are saved, when you ask, into `~/sloth/received/` (`--files` move
 | Ctrl+A | add a member by their voucher: typed, pasted, heard (Ctrl+L) or a QR picture's path |
 | Ctrl+F | send a file; pictures are scaled down, without their metadata |
 | Ctrl+T | push to talk: hold it (kitty keyboard), or press to start and again to send |
+| Ctrl+P | make a poll: `Lunch? \| Monday \| Tuesday`; Tab switches yes/no and yes/maybe/no |
 | Space / Enter | on a sound: play or stop it; on a picture: show it large; on a file: save it |
 | s | on a file: save it |
+| 1-9, c | on a poll: cycle your vote for that option (unmarked, yes, maybe, no); close it if yours |
+| Enter | on a poll: vote: ↑↓ pick an option, y n m set it, Space cycles, u unmarks, c closes |
 | p | on a joining group: play the voucher by sound |
 | y | on a joining group: copy the voucher to the terminal's clipboard (OSC 52) |
 | x | on a joining group: stop joining; while adding a member: stop adding |
