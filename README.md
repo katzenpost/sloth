@@ -116,10 +116,11 @@ terminal what it supports at start; F1 says what it found.
 
 ## Receipts
 
-sloth adds no automatic messages of its own. pigeonhole_protocols' engine acknowledges what you
-have read in your next message, or, when you have written nothing 30 seconds after reading
-(`ReceiptDelay`), in a control message carrying the acknowledgements alone; receipts never answer
-receipts. sloth keeps that default.
+sloth adds no automatic messages of its own, and neither does pigeonhole_protocols' engine: what
+you have read is acknowledged in the next message you send, and in nothing else. Reading and then
+staying quiet writes nothing, however long. A receipt sent on its own would let a writer, or on a
+mesh anyone watching the link, post to the group and watch for it to learn whether you are online.
+So a line of yours shows as read only once a member has said something since reading it.
 
 ## License
 
