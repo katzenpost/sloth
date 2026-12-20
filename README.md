@@ -52,14 +52,6 @@ less once running. Online, use namenlos: run kpclientd with namenlos's
 `client.toml` (katzenpost/kno, `data/networks/namenlos/.generated/configs/client.toml`) and give
 its `[Listen]` address. Each write is a mixnet round trip, so the test takes ten minutes or so.
 
-pigeonhole_protocols pins berlinmesh/reticulum at a commit that is not on any branch, which cargo's
-own git fetch cannot find. If `cargo build` fails on it, put the commit into cargo's cache once:
-
-    git -C ~/.cargo/git/db/reticulum-* fetch --depth 1 https://git.emcomm.cc/berlinmesh/reticulum \
-        +6669dc5d220e647510701599ed0292d4abd38715:refs/commit/6669dc5d220e647510701599ed0292d4abd38715
-
-(after a first `cargo fetch` has made that directory).
-
 ## Run
 
 On the mixnet, through the client daemon kpclientd, as hushphone does:
