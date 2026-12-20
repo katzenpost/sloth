@@ -1,11 +1,13 @@
 //! Two sloths in one process, over the in-memory Pigeonhole (`transport::sim`), driven by their
 //! keys as a user would and drawn with ratatui's TestBackend: create a group, join it by voucher,
-//! and exchange text, a picture, a file and a sound clip.
+//! exchange text, a picture, a file and a sound clip, and vote in a poll; and a third who joins
+//! late, and gets the poll by asking for it.
 
 use std::path::Path;
 use std::time::{Duration, Instant};
 
 use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyEventState, KeyModifiers};
+use pigeonhole_protocols::protocols::katzenqt1::tally::PollView;
 use pigeonhole_protocols::secret::Secret;
 use pigeonhole_protocols::transport::sim::World;
 use ratatui::Terminal;
@@ -98,6 +100,73 @@ fn until(a: &mut Sloth, b: &mut Sloth, what: &str, mut ok: impl FnMut(&mut Sloth
     }
 }
 
+/// Pump all of them until `ok`, for as long as a step may take.
+fn until_all(all: &mut [&mut Sloth], what: &str, mut ok: impl FnMut(&mut [&mut Sloth]) -> bool) {
+    let started = Instant::now();
+    let deadline = started + all[0].wait;
+    loop {
+        for s in all.iter_mut() {
+            s.pump();
+        }
+        if ok(all) {
+            eprintln!("{what}: {:.1} s", started.elapsed().as_secs_f64());
+            return;
+        }
+        assert!(Instant::now() < deadline, "waited {:?} for {what}", all[0].wait);
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// The poll the open group shows, and the line it is shown at.
+fn poll(s: &Sloth) -> Option<(usize, PollView)> {
+    let c = s.app.current()?;
+    c.lines.iter().find_map(|l| Some((l.line.id, c.polls.at(l.line.id)?.view()?)))
+}
+
+/// Each option's yes, maybe and no.
+fn counts(s: &Sloth) -> Vec<(usize, usize, usize)> {
+    poll(s).map(|(_, p)| p.options.iter().map(|o| (o.yes, o.maybe, o.no)).collect()).unwrap_or_default()
+}
+
+/// Pick the poll in the messages, with the arrow keys.
+fn pick_poll(s: &mut Sloth) {
+    let (line, _) = poll(s).expect("a poll");
+    while s.app.focus != Focus::Messages {
+        s.key(KeyCode::Tab, KeyModifiers::NONE);
+    }
+    s.key(KeyCode::End, KeyModifiers::NONE);
+    for _ in 0..1000 {
+        if s.app.cursor == Some(line) {
+            return;
+        }
+        s.key(KeyCode::Up, KeyModifiers::NONE);
+    }
+    panic!("the poll could not be picked");
+}
+
+/// `a` creates the group `name`.
+fn create(a: &mut Sloth, b: &mut Sloth, name: &str) {
+    a.ctrl('n');
+    a.typed(name);
+    a.enter();
+    until(a, b, "the group", |a, _| a.app.current().is_some_and(|c| c.joined()));
+}
+
+/// `joiner` makes a voucher, and `member` adds them by it, pasted; returns the voucher.
+fn join(member: &mut Sloth, joiner: &mut Sloth, name: &str) -> String {
+    joiner.ctrl('o');
+    joiner.typed(name);
+    joiner.enter();
+    until(member, joiner, "the voucher", |_, j| j.app.current().and_then(|c| c.view.as_ref()).is_some_and(|v| !v.code.is_empty()));
+    let code = joiner.app.current().unwrap().view.as_ref().unwrap().code.clone();
+    member.ctrl('a');
+    assert!(matches!(member.app.overlay, Some(Overlay::Prompt(_))));
+    member.app.paste(&sloth::ui::draw::group_code(&code));
+    member.enter();
+    assert!(member.app.overlay.is_none(), "the voucher was taken");
+    code
+}
+
 fn has_text(s: &Sloth, text: &str) -> bool {
     s.app.current().is_some_and(|c| c.lines.iter().any(|l| l.line.text == text))
 }
@@ -140,14 +209,11 @@ fn chat(source: impl Fn() -> Source, wait: Duration) {
     let mut bob = Sloth::new(source(), wait, &base.path().join("bob"), "bob", 2);
 
     // Alice creates the group.
-    alice.ctrl('n');
-    alice.typed("friends");
-    alice.enter();
-    until(&mut alice, &mut bob, "alice's group", |a, _| a.app.current().is_some_and(|c| c.joined()));
+    create(&mut alice, &mut bob, "friends");
     assert_eq!(alice.app.focus, Focus::Editor);
     assert!(alice.screen().contains("friends"));
 
-    // Bob joins: his voucher shows, with its check and its QR code.
+    // Bob joins: his voucher shows, with its check and its QR code; alice adds him with it, pasted.
     bob.ctrl('o');
     bob.typed("friends");
     bob.enter();
@@ -158,8 +224,6 @@ fn chat(source: impl Fn() -> Source, wait: Duration) {
     assert!(shown.contains(&code[..8]), "the code shows, grouped: {shown}");
     assert!(shown.contains("check "), "{shown}");
     assert!(shown.contains('▀') || shown.contains('▄'), "the QR code shows: {shown}");
-
-    // Alice adds bob with his voucher, pasted.
     alice.ctrl('a');
     assert!(matches!(alice.app.overlay, Some(Overlay::Prompt(_))));
     alice.app.paste(&sloth::ui::draw::group_code(&code));
@@ -233,8 +297,125 @@ fn chat(source: impl Fn() -> Source, wait: Duration) {
     let shown = bob.screen();
     assert!(shown.contains("[sound] ▶ 0:0") && shown.contains("tone.opus"), "the clip shows with its length: {shown}");
 
+    polls(&mut alice, &mut bob);
+
     // Acknowledged: alice's first line gets its second tick once bob has read it.
     until(&mut alice, &mut bob, "bob's acknowledgement", |a, _| {
         a.app.current().is_some_and(|c| c.lines.iter().any(|l| l.mine && l.acked && l.line.text == "hello bob"))
     });
 }
+
+/// A poll: alice makes one, both vote, bob changes his vote, bob may not close it and alice
+/// does; both count the same all along.
+fn polls(alice: &mut Sloth, bob: &mut Sloth) {
+    // Alice makes a yes/maybe/no poll.
+    alice.ctrl('p');
+    alice.typed("Lunch? | Monday | Tuesday | Wednesday");
+    alice.key(KeyCode::Tab, KeyModifiers::NONE);
+    alice.enter();
+    assert!(alice.app.overlay.is_none(), "the poll was taken");
+    until(alice, bob, "bob to get the poll", |_, b| poll(b).is_some());
+    let (_, p) = poll(bob).unwrap();
+    assert_eq!((p.topic.as_str(), p.mode.name(), p.closed), ("Lunch?", "availability", false));
+    assert_eq!(p.options.iter().map(|o| o.text.as_str()).collect::<Vec<_>>(), ["Monday", "Tuesday", "Wednesday"]);
+    let shown = bob.screen();
+    assert!(shown.contains("▣ poll · availability · open · by alice") && shown.contains("Lunch?"), "{shown}");
+    assert!(shown.contains("Wednesday") && shown.contains("no votes yet"), "{shown}");
+    assert!(!shown.contains("[a poll]"), "the poll, not its fallback text: {shown}");
+
+    // Bob: Monday yes, with 1 on the picked poll; Tuesday maybe, in the poll's own view.
+    pick_poll(bob);
+    bob.typed("1");
+    until(alice, bob, "bob's vote to be counted", |_, b| counts(b)[0] == (1, 0, 0));
+    bob.enter();
+    assert!(matches!(bob.app.overlay, Some(Overlay::Poll { .. })));
+    bob.key(KeyCode::Down, KeyModifiers::NONE);
+    bob.typed("m");
+    until(alice, bob, "alice to read bob's votes", |a, _| counts(a) == [(1, 0, 0), (0, 1, 0), (0, 0, 1)]);
+
+    // Alice: Wednesday yes, Monday no.
+    pick_poll(alice);
+    alice.enter();
+    alice.key(KeyCode::Down, KeyModifiers::NONE);
+    alice.key(KeyCode::Down, KeyModifiers::NONE);
+    alice.typed("y");
+    until(alice, bob, "alice's first vote", |a, _| counts(a)[2] == (1, 0, 1));
+    alice.typed("1"); // in the poll's view, 1 cycles Monday: unmarked to yes
+    until(alice, bob, "alice's second vote", |a, _| counts(a)[0] == (2, 0, 0));
+    alice.typed("n");
+    let want = [(1, 0, 1), (0, 1, 1), (1, 0, 1)];
+    until(alice, bob, "both to count both votes", |a, b| counts(a) == want && counts(b) == want);
+
+    // Bob changes his mind: Monday no, Wednesday yes.
+    bob.key(KeyCode::Up, KeyModifiers::NONE);
+    bob.typed("n");
+    until(alice, bob, "bob's Monday no", |_, b| counts(b)[0] == (0, 0, 2));
+    bob.typed("3");
+    let want = [(0, 0, 2), (0, 1, 1), (2, 0, 0)];
+    until(alice, bob, "both to count bob's new vote", |a, b| counts(a) == want && counts(b) == want);
+    let shown = alice.screen();
+    assert!(shown.contains("Monday") && shown.contains("0 yes · 0 maybe · 2 no"), "{shown}");
+    assert!(shown.contains("2 yes · 0 maybe · 0 no"), "{shown}");
+    assert!(shown.contains("yes: me, bob") || shown.contains("yes: bob, me"), "who chose what: {shown}");
+
+    // Bob may not close it.
+    bob.typed("c");
+    assert!(bob.app.notice.as_ref().is_some_and(|n| n.error && n.text.contains("Only the member who made")));
+    // Alice closes it: Wednesday wins, and no more votes are taken.
+    alice.typed("c");
+    until(alice, bob, "both to see it closed", |a, b| poll(a).is_some_and(|(_, p)| p.closed) && poll(b).is_some_and(|(_, p)| p.closed));
+    bob.typed("y");
+    assert!(bob.app.notice.as_ref().is_some_and(|n| n.text.contains("closed")));
+    alice.key(KeyCode::Esc, KeyModifiers::NONE);
+    bob.key(KeyCode::Esc, KeyModifiers::NONE);
+    for s in [&mut *alice, &mut *bob] {
+        assert_eq!(counts(s), want);
+        let shown = s.screen();
+        assert!(shown.contains("closed: Wednesday wins"), "{shown}");
+        assert!(shown.contains("voted: "), "{shown}");
+    }
+}
+
+/// A member who joins after a poll was made does not have it; the first vote they read makes
+/// them ask for it, and the members holding it answer.
+#[test]
+fn a_late_member_asks_for_a_poll() {
+    let w = World::default();
+    let wait = Duration::from_secs(120);
+    let base = tempfile::tempdir().unwrap();
+    let mut alice = Sloth::new(Source::Memory(w.clone()), wait, &base.path().join("alice"), "alice", 1);
+    let mut bob = Sloth::new(Source::Memory(w.clone()), wait, &base.path().join("bob"), "bob", 2);
+    let mut carol = Sloth::new(Source::Memory(w.clone()), wait, &base.path().join("carol"), "carol", 3);
+
+    create(&mut alice, &mut bob, "friends");
+    join(&mut alice, &mut bob, "friends");
+    until(&mut alice, &mut bob, "bob to be added", |_, b| b.app.current().is_some_and(|c| c.joined()));
+    alice.ctrl('p');
+    alice.typed("Where? | Park | Pub");
+    alice.enter();
+    until(&mut alice, &mut bob, "bob to get the poll", |_, b| poll(b).is_some());
+    pick_poll(&mut bob);
+    bob.typed("2");
+    until(&mut alice, &mut bob, "alice to count bob's vote", |a, _| counts(a) == [(0, 0, 1), (1, 0, 0)]);
+
+    join(&mut alice, &mut carol, "friends");
+    until_all(&mut [&mut alice, &mut bob, &mut carol], "carol to be added", |s| {
+        s[2].app.current().is_some_and(|c| c.joined()) && s[0].app.current().and_then(|c| c.view.as_ref()).is_some_and(|v| !v.adding)
+    });
+    assert!(poll(&carol).is_none(), "carol joined after the poll was made");
+
+    // Bob votes again; carol reads a vote in a poll she lacks, asks for it, and gets it.
+    bob.typed("1");
+    let want = [(1, 0, 0), (1, 0, 0)];
+    until_all(&mut [&mut alice, &mut bob, &mut carol], "carol to get the poll", |s| s.iter().all(|s| counts(s) == want));
+    let (_, p) = poll(&carol).unwrap();
+    assert_eq!(p.topic, "Where?");
+    let shown = carol.screen();
+    assert!(shown.contains("▣ poll · approval · open") && shown.contains("Park") && shown.contains("1 yes · 0 no"), "{shown}");
+    // Carol votes in it, and the others count her.
+    pick_poll(&mut carol);
+    carol.typed("1");
+    let want = [(2, 0, 0), (1, 0, 1)];
+    until_all(&mut [&mut alice, &mut bob, &mut carol], "all to count carol", |s| s.iter().all(|s| counts(s) == want));
+}
+

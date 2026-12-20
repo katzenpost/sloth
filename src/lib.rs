@@ -6,6 +6,7 @@ pub mod backend;
 pub mod files;
 pub mod keys;
 pub mod mesh;
+pub mod polls;
 pub mod qr;
 pub mod shrink;
 pub mod sound;

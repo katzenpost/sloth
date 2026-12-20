@@ -13,6 +13,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use image::DynamicImage;
 use pigeonhole_protocols::protocols::katzenqt1::client::{ChatView, LineView};
 use pigeonhole_protocols::protocols::katzenqt1::engine::{ChatId, parse_voucher_code, voucher_code};
+use pigeonhole_protocols::protocols::katzenqt1::tally::{Mode, Polls};
 use ratatui_textarea::TextArea;
 use tokio::sync::mpsc::UnboundedSender;
 use zeroize::Zeroizing;
@@ -53,6 +54,8 @@ pub enum PromptKind {
     /// Send a file to the group.
     Attach(ChatId),
     Rename(ChatId),
+    /// Make a poll in the group, in this mode (Tab switches it).
+    Poll(ChatId, Mode),
 }
 
 pub struct Prompt {
@@ -69,6 +72,8 @@ pub enum Overlay {
     ConfirmLeave(ChatId),
     /// A received picture, as large as the screen allows.
     Picture(String),
+    /// The poll shown at line `line` of group `chat`, to vote in: `option` is the one picked.
+    Poll { chat: ChatId, line: usize, option: usize },
 }
 
 #[derive(Default)]
@@ -77,11 +82,19 @@ pub struct ChatState {
     pub lines: Vec<LineView>,
     /// The last line id read.
     pub seen: usize,
+    /// The group's polls, rebuilt from its lines.
+    pub polls: Polls,
+    sync: crate::polls::Sync,
 }
 
 impl ChatState {
     pub fn unread(&self) -> usize {
-        self.lines.iter().filter(|l| l.line.id > self.seen && !l.mine && l.line.notice.is_none()).count()
+        self.shown().filter(|l| l.line.id > self.seen && !l.mine && l.line.notice.is_none()).count()
+    }
+
+    /// The lines shown: all but the tally messages, a poll shown at the line that brought it.
+    pub fn shown(&self) -> impl Iterator<Item = &LineView> {
+        self.lines.iter().filter(|l| self.polls.shows(&l.line))
     }
 
     pub fn joined(&self) -> bool {
@@ -210,8 +223,11 @@ pub const BINDINGS: &[(&str, &str)] = &[
     ("Ctrl+A", "add a member by their voucher: typed, pasted, heard (Ctrl+L) or a QR picture's path"),
     ("Ctrl+F", "send a file; pictures are scaled down, without their metadata"),
     ("Ctrl+T", "push to talk: hold it (kitty keyboard), or press to start and again to send"),
+    ("Ctrl+P", "make a poll: its topic, then | and each option; Tab switches yes/no and yes/maybe/no"),
     ("Space / Enter", "on a sound: play or stop it; on a picture: show it large; on a file: save it"),
     ("s", "on a file: save it into the files directory's received/"),
+    ("1-9, c", "on a poll: cycle your vote for that option (unmarked, yes, maybe, no); close it if yours"),
+    ("Enter on a poll", "vote: ↑↓ pick an option, y n m set it, Space cycles, u unmarks, c closes"),
     ("p", "on a joining group: play the voucher by sound"),
     ("y", "on a joining group: copy the voucher to the terminal's clipboard"),
     ("x", "on a joining group: stop joining; while adding a member: stop adding"),
@@ -220,6 +236,18 @@ pub const BINDINGS: &[(&str, &str)] = &[
     ("F1 / ?", "this help"),
     ("Ctrl+Q / Ctrl+C", "quit"),
 ];
+
+/// How a vote changes one option.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Vote {
+    /// To the next availability: unmarked, yes, (maybe,) no, unmarked.
+    Cycle,
+    /// To this one, or unmarked.
+    Set(Option<&'static str>),
+}
+
+const POLL_HINT: &str =
+    "The question, then | and each option: Lunch? | Monday | Tuesday. Tab switches between yes/no and yes/maybe/no. Enter sends it.";
 
 fn prompt_input(text: &str) -> TextArea<'static> {
     let mut t = TextArea::default();
@@ -339,6 +367,14 @@ impl App {
                     c.lines.extend(lines);
                 } else {
                     c.lines.retain(|l| !dropped.contains(&l.line.id));
+                }
+                let me = c.view.as_ref().map(|v| v.me.clone()).unwrap_or_default();
+                c.polls = Polls::from_lines(&c.lines, &me);
+                // Ask for the polls voted in that we lack, and answer those who ask for ours.
+                if c.joined() {
+                    for t in c.sync.due(&c.polls, &c.lines) {
+                        self.send(Cmd::Tally(id.clone(), t));
+                    }
                 }
                 if self.selected.is_none() {
                     self.selected = Some(id.clone());
@@ -510,6 +546,12 @@ impl App {
                         None => self.notice("Open a group you have joined to send a file to it.", true),
                     };
                 }
+                KeyCode::Char('p') => {
+                    return match self.current_joined() {
+                        Some(id) => self.open_prompt(PromptKind::Poll(id, Mode::Approval)),
+                        None => self.notice("Open a group you have joined to make a poll in it.", true),
+                    };
+                }
                 _ => {}
             }
         }
@@ -606,7 +648,7 @@ impl App {
         if !c.joined() {
             return self.joining_key(k);
         }
-        let ids: Vec<usize> = c.lines.iter().map(|l| l.line.id).collect();
+        let ids: Vec<usize> = c.shown().map(|l| l.line.id).collect();
         let at = self.cursor.and_then(|cur| ids.iter().position(|&i| i == cur));
         match k.code {
             KeyCode::Up | KeyCode::Char('k') => {
@@ -627,7 +669,20 @@ impl App {
                 self.cursor = None;
                 self.focus = Focus::Editor;
             }
-            KeyCode::Enter | KeyCode::Char(' ') | KeyCode::Char('o') => self.act(),
+            KeyCode::Enter | KeyCode::Char(' ') | KeyCode::Char('o') => match self.picked_poll() {
+                Some((chat, line)) => self.overlay = Some(Overlay::Poll { chat, line, option: 0 }),
+                None => self.act(),
+            },
+            KeyCode::Char(d @ '1'..='9') if self.picked_poll().is_some() => {
+                if let Some((chat, line)) = self.picked_poll() {
+                    self.vote(&chat, line, d as usize - '1' as usize, Vote::Cycle);
+                }
+            }
+            KeyCode::Char('c') if self.picked_poll().is_some() => {
+                if let Some((chat, line)) = self.picked_poll() {
+                    self.close_poll(&chat, line);
+                }
+            }
             KeyCode::Char('s') => self.save(),
             KeyCode::Char('x') => self.cancel_adding(),
             KeyCode::Char('?') => self.overlay = Some(Overlay::Help),
@@ -706,6 +761,56 @@ impl App {
         self.editor = new_editor();
         self.cursor = None;
         self.scroll = 0;
+    }
+
+    /// The picked line, if a poll is shown at it: its group and line id.
+    fn picked_poll(&self) -> Option<(ChatId, usize)> {
+        let cur = self.cursor?;
+        self.current()?.polls.at(cur)?;
+        Some((self.selected.clone()?, cur))
+    }
+
+    /// Change our vote for option `option` of the poll at line `line` of group `chat`.
+    pub fn vote(&mut self, chat: &ChatId, line: usize, option: usize, how: Vote) {
+        let r = {
+            let Some(polls) = self.chats.get(chat).map(|c| &c.polls) else { return };
+            let Some(view) = polls.at(line).and_then(|p| p.view()) else { return };
+            if option >= view.options.len() {
+                return;
+            }
+            if view.closed {
+                Err(("That poll is closed.", false))
+            } else {
+                match how {
+                    Vote::Cycle => polls.cycle(line, option),
+                    Vote::Set(a) => polls.vote(line, option, a),
+                }
+                .ok_or(("This poll has no such choice.", true))
+            }
+        };
+        match r {
+            Ok(t) => self.send(Cmd::Tally(chat.clone(), t)),
+            Err((why, error)) => self.notice(why, error),
+        }
+    }
+
+    /// Close the poll at line `line` of group `chat`, if it is ours and open.
+    pub fn close_poll(&mut self, chat: &ChatId, line: usize) {
+        let r = {
+            let Some(polls) = self.chats.get(chat).map(|c| &c.polls) else { return };
+            match polls.close(line) {
+                Some(t) => Ok(t),
+                None if polls.at(line).and_then(|p| p.view()).is_some_and(|v| v.closed) => Err(("That poll is closed already.", false)),
+                None => Err(("Only the member who made a poll closes it.", true)),
+            }
+        };
+        match r {
+            Ok(t) => {
+                self.send(Cmd::Tally(chat.clone(), t));
+                self.notice("Closing the poll.", false);
+            }
+            Err((why, error)) => self.notice(why, error),
+        }
     }
 
     /// The picked line, if it carries a file: its line id, attachment and what it holds.
@@ -824,6 +929,7 @@ impl App {
             }
             PromptKind::Attach(_) => "The file to send (Tab completes). Pictures are scaled down, without their metadata.".to_string(),
             PromptKind::Rename(_) => "The group's new name, for you alone. Enter renames it.".to_string(),
+            PromptKind::Poll(..) => POLL_HINT.to_string(),
         };
         let start = if let PromptKind::Attach(_) = kind { "~/" } else { "" };
         self.overlay = Some(Overlay::Prompt(Box::new(Prompt { kind, input: prompt_input(start), hint })));
@@ -843,7 +949,33 @@ impl App {
                 None
             }
             Overlay::Prompt(p) => self.prompt_key(p, k),
+            Overlay::Poll { chat, line, option } => self.poll_key(chat, line, option, k),
         };
+    }
+
+    /// Keys on a poll open to vote in.
+    fn poll_key(&mut self, chat: ChatId, line: usize, mut option: usize, k: KeyEvent) -> Option<Overlay> {
+        let n = self.chats.get(&chat).and_then(|c| c.polls.at(line)).and_then(|p| p.view()).map(|v| v.options.len())?;
+        match k.code {
+            KeyCode::Esc | KeyCode::Char('q') => return None,
+            KeyCode::Up | KeyCode::Char('k') => option = option.saturating_sub(1),
+            KeyCode::Down | KeyCode::Char('j') => option = (option + 1).min(n.saturating_sub(1)),
+            KeyCode::Char(' ') | KeyCode::Enter => self.vote(&chat, line, option, Vote::Cycle),
+            KeyCode::Char('y') => self.vote(&chat, line, option, Vote::Set(Some("yes"))),
+            KeyCode::Char('n') => self.vote(&chat, line, option, Vote::Set(Some("no"))),
+            KeyCode::Char('m') => self.vote(&chat, line, option, Vote::Set(Some("maybe"))),
+            KeyCode::Char('u') | KeyCode::Backspace | KeyCode::Delete => self.vote(&chat, line, option, Vote::Set(None)),
+            KeyCode::Char('c') => self.close_poll(&chat, line),
+            KeyCode::Char(d @ '1'..='9') => {
+                let i = d as usize - '1' as usize;
+                if i < n {
+                    option = i;
+                    self.vote(&chat, line, option, Vote::Cycle);
+                }
+            }
+            _ => {}
+        }
+        Some(Overlay::Poll { chat, line, option })
     }
 
     fn prompt_key(&mut self, mut p: Box<Prompt>, k: KeyEvent) -> Option<Overlay> {
@@ -856,6 +988,11 @@ impl App {
                 return None;
             }
             KeyCode::Enter => return self.submit(p),
+            KeyCode::Tab | KeyCode::BackTab if matches!(p.kind, PromptKind::Poll(..)) => {
+                if let PromptKind::Poll(_, mode) = &mut p.kind {
+                    *mode = if *mode == Mode::Approval { Mode::Availability } else { Mode::Approval };
+                }
+            }
             KeyCode::Tab if matches!(p.kind, PromptKind::Attach(_)) => {
                 let typed = p.input.lines().join("");
                 let (done, names) = files::complete(&typed);
@@ -900,6 +1037,19 @@ impl App {
                     self.send(Cmd::Rename(id.clone(), crate::text::identifier(text, crate::text::NAME_MAX)));
                 }
                 None
+            }
+            PromptKind::Poll(id, mode) => {
+                let me = self.chats.get(id).and_then(|c| c.view.as_ref()).map(|v| v.me.clone()).unwrap_or_default();
+                match crate::polls::parse(text) {
+                    Ok((topic, options)) => {
+                        self.send(Cmd::Tally(id.clone(), crate::polls::create(&topic, *mode, &options, &me)));
+                        None
+                    }
+                    Err(e) => {
+                        p.hint = format!("{e} {POLL_HINT}");
+                        Some(Overlay::Prompt(p))
+                    }
+                }
             }
             PromptKind::Attach(id) => {
                 if text.is_empty() {
