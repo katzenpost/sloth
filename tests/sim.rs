@@ -299,7 +299,8 @@ fn chat(source: impl Fn() -> Source, wait: Duration) {
 
     polls(&mut alice, &mut bob);
 
-    // Acknowledged: alice's first line gets its second tick once bob has read it.
+    // Acknowledged: alice's first line gets its second tick once bob has read it and sent
+    // something since (his votes); the acknowledgement rides only in a message he sends.
     until(&mut alice, &mut bob, "bob's acknowledgement", |a, _| {
         a.app.current().is_some_and(|c| c.lines.iter().any(|l| l.mine && l.acked && l.line.text == "hello bob"))
     });
