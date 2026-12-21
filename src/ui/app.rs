@@ -208,6 +208,8 @@ pub struct App {
     /// Text for the terminal's clipboard (OSC 52), written after the next draw.
     pub clipboard: Option<String>,
     pub quit: bool,
+    /// The colours drawn with.
+    pub theme: crate::theme::Theme,
 }
 
 /// Which key does what, for the help overlay and the README.
@@ -290,6 +292,7 @@ impl App {
             ticket: 0,
             clipboard: None,
             quit: false,
+            theme: crate::theme::Theme::built_in(crate::theme::DEFAULT),
         }
     }
 

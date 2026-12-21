@@ -1,5 +1,5 @@
 //! A made-up screen, the same every time: a few groups and a conversation with each kind of line,
-//! for the snapshot test and for screenshots of the themes.
+//! for the snapshot test and the themes' tests.
 
 use chrono::{Local, TimeZone};
 use pigeonhole_protocols::protocols::katzenqt1::client::{ChatView, LineView, MemberView};
@@ -58,6 +58,7 @@ pub fn app(overlay: Option<Overlay>) -> App {
     let (events, _) = mpsc::unbounded_channel();
     let dir = std::env::temp_dir().join("sloth-demo");
     let mut app = App::new(cmd, events, dir.join("files"), dir.join("cache"), "me".into());
+    app.theme = crate::theme::Theme::built_in("classic");
     app.link = Link::Online;
 
     let mut lines = vec![
@@ -186,6 +187,34 @@ mod tests {
         if got != want {
             let first = got.lines().zip(want.lines()).position(|(a, b)| a != b).unwrap_or(0);
             panic!("the classic theme draws differently, from line {}:\n got: {}\nwant: {}", first + 1, got.lines().nth(first).unwrap_or(""), want.lines().nth(first).unwrap_or(""));
+        }
+    }
+
+    /// A theme with a background paints every cell, what opens over the rest too, and its
+    /// popups in their own colour.
+    #[test]
+    fn themes_paint_the_whole_screen() {
+        for (name, _) in crate::theme::BUILT_IN.iter().filter(|(n, _)| *n != "classic") {
+            let theme = crate::theme::Theme::built_in(name);
+            for overlay in [None, Some(Overlay::Help), Some(Overlay::Poll { chat: "a".into(), line: 5, option: 1 })] {
+                let popup = overlay.is_some();
+                let mut a = app(overlay);
+                a.theme = theme.clone();
+                let mut screen = Screen::new(Picker::halfblocks());
+                let mut term = Terminal::new(TestBackend::new(100, 34)).unwrap();
+                term.draw(|f| draw(f, &mut a, &mut screen)).unwrap();
+                let buf = term.backend().buffer();
+                let bgs: Vec<_> = buf.content().iter().map(|c| c.bg).collect();
+                assert!(bgs.iter().all(|c| *c != ratatui::style::Color::Reset), "{name}: a cell left unpainted");
+                assert_eq!(popup, bgs.contains(&theme.surface), "{name}: popups and the surface");
+            }
+            let mut a = app(None);
+            a.theme = theme.clone();
+            a.theme.transparent_background = true;
+            let mut screen = Screen::new(Picker::halfblocks());
+            let mut term = Terminal::new(TestBackend::new(100, 34)).unwrap();
+            term.draw(|f| draw(f, &mut a, &mut screen)).unwrap();
+            assert!(!term.backend().buffer().content().iter().any(|c| c.bg == theme.background), "{name}: transparent, yet painted");
         }
     }
 }

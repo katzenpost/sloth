@@ -46,6 +46,8 @@ rpassword = "7"
 dirs = "6"
 base64 = "0.22"
 libc = "0.2"
+# Themes and the config file.
+toml = { version = "0.8", default-features = false, features = ["parse"] }
 
 # The Rust Reticulum, but not on OpenBSD: reticulum-ip-iface sets TCP keepalive's interval and
 # count, which OpenBSD has no per-socket options for.

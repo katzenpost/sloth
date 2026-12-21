@@ -1,0 +1,58 @@
+# Nord.
+# Palette copied from Nord, src/nord.css:
+# https://github.com/nordtheme/nord (MIT License, Copyright (c) 2016-present Sven Greb)
+description = "arctic greys and frost blues"
+
+[palette]
+# Polar Night
+nord0 = "#2e3440"
+nord1 = "#3b4252"
+nord2 = "#434c5e"
+nord3 = "#4c566a"
+# Snow Storm
+nord4 = "#d8dee9"
+nord5 = "#e5e9f0"
+nord6 = "#eceff4"
+# Frost
+nord7 = "#8fbcbb"
+nord8 = "#88c0d0"
+nord9 = "#81a1c1"
+nord10 = "#5e81ac"
+# Aurora
+nord11 = "#bf616a"
+nord12 = "#d08770"
+nord13 = "#ebcb8b"
+nord14 = "#a3be8c"
+nord15 = "#b48ead"
+# Not Nord's: nord3 lightened, for hints and times to be read on nord0.
+nord3_bright = "#9aa5bc"
+
+[roles]
+background = "nord0"
+surface = "nord1"
+text = "nord6"
+dim = "nord3_bright"
+muted = "nord3_bright"
+secondary = "nord4"
+timestamp = "nord3_bright"
+border = "nord3"
+border_focused = "nord8"
+accent = "nord8"
+selection = "nord2"
+unread = "nord6"
+warning = "nord13"
+error = "nord11"
+recording = "nord11"
+picture = "nord9"
+sound = "nord14"
+file = "nord12"
+poll = "nord15"
+mark = "nord3_bright"
+vote_yes = "nord14"
+vote_maybe = "nord13"
+vote_no = "nord11"
+online = "nord14"
+connecting = "nord13"
+offline = "nord12"
+unreachable = "nord11"
+senders = ["nord8", "nord14", "nord13", "nord15", "nord12", "nord7", "nord9", "nord11"]
