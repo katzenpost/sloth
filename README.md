@@ -1,127 +1,172 @@
 # sloth
 
-A terminal group chat client for Pigeonhole (katzenqt1) over the Katzenpost mixnet or a Reticulum
-mesh: the terminal sibling of [hushphone](https://github.com/katzenpost/hushphone). Its groups are
-the same ones hushphone, katzenqt, jam, frank_chat and katzenrns use. Chats carry inline pictures,
-sound clips, files and polls; members join by voucher, handed over as text, as a QR code drawn in
-the terminal, or by sound (ggwave, as hushphone and the T-Deck play it).
+A private group chat for the terminal.
 
-Polls are katzenqt's: yes/no (approval) or yes/maybe/no (availability), read and written by
-pigeonhole_protocols' katzenqt1 tally module. A poll shows in the chat with each option's counts
-and who has voted; members change their votes, its maker closes it, and a member who joined after
-it was made asks for it, by the module's sync request, once they read a vote in it.
+[![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue)](LICENSE)
+![Version 0.1.0](https://img.shields.io/badge/version-0.1.0-orange)
+![Platforms: FreeBSD, Linux, OpenBSD](https://img.shields.io/badge/platforms-FreeBSD%20%7C%20Linux%20%7C%20OpenBSD-lightgrey)
+![Rust 1.89+](https://img.shields.io/badge/rust-1.89%2B-informational)
 
-sloth is built on [pigeonhole_protocols](https://github.com/katzenpost/pigeonhole_protocols)'
-katzenqt1 client, with UI-free parts of hushphone (the client runtime, sealed state, voice clips,
-sound vouchers, picture shrinking) lifted in, each file saying where it came from.
+![sloth: groups on the left, a conversation with a picture, a voice clip, a file and a poll](docs/screenshot.png)
 
-## Build
+## What it is
 
-    cargo build --release
+sloth is a group chat you run in a terminal. Messages travel over the
+[Katzenpost](https://katzenpost.network) **mixnet**, a network that mixes everyone's traffic so
+no one can see who talks to whom, or over a Reticulum mesh. Groups live in **Pigeonhole**,
+encrypted storage on the mixnet, and you join one with a **voucher**, a short code a member
+accepts.
 
-Rust 1.89 or later. Built and tested on FreeBSD (sound through OSS, by hushphone's `cpal-bsd`);
-it carries hushphone's arrangements for Linux and OpenBSD (where it builds without the Reticulum
-mesh), untried there so far.
+## Quick start
 
-## Test
+Build it (Rust 1.89 or later; on Linux also the ALSA headers, e.g. `libasound2-dev`):
 
-    cargo test
+```bash
+git clone https://github.com/katzenpost/sloth
+cd sloth
+cargo build --release
+```
 
-runs the unit tests, and two sloths in one process over pigeonhole_protocols' in-memory
-Pigeonhole, driven by their keys and drawn with ratatui's TestBackend: one creates a group, the
-other joins by voucher, and they exchange text, a picture, a file and a voice clip, then make,
-vote in, revote in and close a poll; and a third who joins late gets the poll by sync request.
+Run the Katzenpost client daemon, `kpclientd`, on the public namenlos mixnet. It is built from
+[katzenpost](https://github.com/katzenpost/katzenpost) (`cmd/kpclientd`); its config is
+`data/networks/namenlos/.generated/configs/client.toml` in
+[katzenpost/kno](https://github.com/katzenpost/kno).
 
-The same test runs against a real mixnet through kpclientd, given its thin-client address:
+```bash
+kpclientd -c client.toml &
+target/release/sloth --daemon ADDRESS   # the [Listen] address in client.toml
+```
 
-    SLOTH_LIVE_DAEMON=127.0.0.1:33000 cargo test --test sim live -- --ignored --nocapture
+On first start sloth asks for your name, the one other members see, and a passphrase that
+locks your chats on disk. Then press `Ctrl+N` to make a group.
 
-Offline, `scripts/local-mixnet.sh` runs a Katzenpost + Pigeonhole mixnet on 127.0.0.1 as
-twelve ordinary processes (three directory authorities, three mixes, a gateway, a service node
-with the courier, two replicas, and kpclientd with its thin client on TCP 127.0.0.1:33000):
+## Usage
 
-    export REPO=~/src/katzenpost NET=~/local-mixnet   # a katzenpost checkout; where the net lives
-    scripts/local-mixnet.sh build    # Go 1.26 or later
-    scripts/local-mixnet.sh config
-    scripts/local-mixnet.sh start && scripts/local-mixnet.sh wait
-    SLOTH_LIVE_DAEMON=127.0.0.1:33000 cargo test --test sim live -- --ignored --nocapture
-    scripts/local-mixnet.sh stop
+### Connect
 
-It is ready about two and a half minutes after it starts, and takes about 1.2 GiB of memory then,
-less once running. Online, use namenlos: run kpclientd with namenlos's
-`client.toml` (katzenpost/kno, `data/networks/namenlos/.generated/configs/client.toml`) and give
-its `[Listen]` address. Each write is a mixnet round trip, so the test takes ten minutes or so.
+```bash
+sloth                                   # mixnet, kpclientd at its default address @katzenpost
+sloth --daemon /path/to/kpclientd.sock  # or a socket path, @name (Linux) or host:port
+sloth --transport reticulum --replica 162.220.11.225:4242   # Reticulum mesh, namenlos's replica
+sloth --memory                          # try it out: an in-memory network inside sloth
+```
 
-`scripts/interop-hushphone.sh` runs sloth beside the real hushphone (0.3.7, built from
-`interop/hushphone`) over pigeonhole-sim, offline: each joins a group the other made, by
-voucher, with sloth started once or started again before it makes or joins the group, and
-hushphone must show sloth by the name it was given. It needs Go for pigeonhole-sim (or
-`PIGEONHOLE_SIM=/path/to/pigeonhole-sim`); hushphone's first build takes a while.
+`sloth --help` lists every flag.
 
-## Run
+### Join a group
 
-On the mixnet, through the client daemon kpclientd, as hushphone does:
+1. You press `Ctrl+O` and type the group's name. sloth shows your voucher as text and as a QR
+   code; `y` copies it, `p` plays it as sound.
+2. A member presses `Ctrl+A` and gives sloth your voucher: pasted, typed, heard (`Ctrl+L`), or
+   the path of a picture of the QR code.
+3. You are in. The group opens for you.
 
-    kpclientd -c client.toml &          # namenlos's client.toml, from katzenpost/kno
-    sloth --daemon /path/to/kpclientd.sock
+### Send things
 
-The daemon's address is its `[Listen]` one: a socket path, `@name` (Linux), or `host:port`; the
-default is `@katzenpost`. On a Reticulum mesh, through a replica's TCP interface:
+- **Text**: type and press `Enter`.
+- **Files and pictures**: `Ctrl+F`. Pictures are scaled down and their metadata is removed.
+- **Voice clips**: hold `Ctrl+T` to talk, or press it once to start and again to send.
+- **Polls**: `Ctrl+P`, then `Lunch? | Monday | Tuesday`. `Tab` switches between yes/no and
+  yes/maybe/no. Members vote with `1`-`9`; the maker closes it with `c`.
 
-    sloth --transport reticulum --replica 162.220.11.225:4242
-
-The first start asks for your name, the one others in your groups see, and a passphrase.
-`--name` gives the name instead, or changes it on a later start for the groups you make or join
-from then on; a state an earlier sloth left without a name asks for one. Your
-chats are kept sealed under `$XDG_DATA_HOME/sloth/state`, with a random key wrapped by one
-derived from the passphrase (Argon2id) in `state.key`; nothing is kept unsealed. `sloth --help`
-lists every flag.
-
-Received files are saved, when you ask, into `~/sloth/received/` (`--files` moves it).
-
-## Keys
+### Keys
 
 | Key | Does |
 | --- | --- |
-| Tab / Shift+Tab | move between groups, messages and the editor |
-| ↑ ↓ (k j) | pick a group, or a message |
-| Enter | open the group; send the message; open the picked message's attachment |
-| Alt+Enter, Shift+Enter | a new line in the message |
-| PgUp / PgDn | scroll the messages |
-| Esc | leave the editor for the messages; close what is open |
-| Ctrl+N | create a group |
-| Ctrl+O | join a group: makes a voucher for a member to add you with |
-| Ctrl+A | add a member by their voucher: typed, pasted, heard (Ctrl+L) or a QR picture's path |
-| Ctrl+F | send a file; pictures are scaled down, without their metadata |
-| Ctrl+T | push to talk: hold it (kitty keyboard), or press to start and again to send |
-| Ctrl+P | make a poll: `Lunch? \| Monday \| Tuesday`; Tab switches yes/no and yes/maybe/no |
-| Space / Enter | on a sound: play or stop it; on a picture: show it large; on a file: save it |
-| s | on a file: save it |
-| 1-9, c | on a poll: cycle your vote for that option (unmarked, yes, maybe, no); close it if yours |
-| Enter | on a poll: vote: ↑↓ pick an option, y n m set it, Space cycles, u unmarks, c closes |
-| p | on a joining group: play the voucher by sound |
-| y | on a joining group: copy the voucher to the terminal's clipboard (OSC 52) |
-| x | on a joining group: stop joining; while adding a member: stop adding |
-| r, Delete / L | rename, leave the group (groups pane) |
-| F1 / ? | help |
-| Ctrl+Q / Ctrl+C | quit |
+| `Tab` / `Shift+Tab` | move between groups, messages and the editor |
+| `↑` `↓` (`k` `j`) | pick a group or a message |
+| `Enter` | open the group; send; open the picked message's attachment |
+| `Alt+Enter`, `Shift+Enter` | new line |
+| `PgUp` / `PgDn` | scroll |
+| `Esc` | leave the editor; close what is open |
+| `Ctrl+N` / `Ctrl+O` / `Ctrl+A` | create a group / join one / add a member |
+| `Ctrl+F` / `Ctrl+T` / `Ctrl+P` | send a file / talk / make a poll |
+| `Space`, `Enter` | on a sound: play or stop; on a picture: show it large; on a file: save it |
+| `s` | on a file: save it |
+| `1`-`9`, `c` | on a poll: cycle your vote for an option; close it (if yours) |
+| `r` / `Delete`, `L` | rename / leave the group (groups pane) |
+| `F1`, `?` | help |
+| `Ctrl+Q`, `Ctrl+C` | quit |
 
-## Terminal
+### Terminals
 
-Pictures show inline through the kitty graphics protocol, and holding Ctrl+T to talk needs the
-kitty keyboard protocol's key-release events. [Ghostty](https://ghostty.org) has both and is the
-terminal sloth is made for; kitty and WezTerm have them too. Elsewhere pictures are drawn in half
-blocks, and Ctrl+T is pressed once to start recording and once more to send. sloth asks the
-terminal what it supports at start; F1 says what it found.
+Pictures are drawn with the kitty graphics protocol, and holding `Ctrl+T` needs the kitty
+keyboard protocol. [Ghostty](https://ghostty.org), kitty and WezTerm have both. Other terminals
+get pictures in half blocks and press-to-start, press-to-send talking. `F1` shows what sloth
+found.
 
-## Receipts
+### Where things are kept
 
-sloth adds no automatic messages of its own, and neither does pigeonhole_protocols' engine: what
-you have read is acknowledged in the next message you send, and in nothing else. Reading and then
-staying quiet writes nothing, however long. A receipt sent on its own would let a writer, or on a
-mesh anyone watching the link, post to the group and watch for it to learn whether you are online.
-So a line of yours shows as read only once a member has said something since reading it.
+| What | Where | Flag |
+| --- | --- | --- |
+| Chats, sealed | `$XDG_DATA_HOME/sloth/state` (usually `~/.local/share/sloth/state`) | `--data DIR` |
+| Their key, locked by your passphrase | `state.key` beside it | |
+| Files you save | `~/sloth/received/` | `--files DIR` |
 
-## License
+## How it works
 
-AGPL-3.0-only, as hushphone and pigeonhole_protocols are.
+Each group is a set of Pigeonhole streams, one per member, that the others read. sloth writes
+and reads them through `kpclientd`, which sends every request across the mixnet, or through a
+Pigeonhole replica on a Reticulum mesh. The group protocol is katzenqt1, from
+[pigeonhole_protocols](https://github.com/katzenpost/pigeonhole_protocols); the same groups work
+in [hushphone](https://github.com/katzenpost/hushphone) and katzenqt. See
+[katzenpost.network](https://katzenpost.network) for the design.
+
+## Security notes
+
+- **On the mixnet**, the network hides who writes to and reads from which group.
+- **On Reticulum**, traffic does not cross a mixnet: someone watching your link sees when you
+  send and fetch.
+- **On disk**, chats are always sealed. The key is wrapped by your passphrase (Argon2id,
+  XChaCha20-Poly1305). Lose the passphrase and the chats are gone.
+- **No read receipts of their own.** That you have read a message rides only in the next
+  message you send, so staying quiet reveals nothing, even whether you are online.
+- **Anyone you add** reads everything said in the group. Names are chosen by each member, not
+  verified.
+- sloth is version 0.1.0. Do not rely on it where your safety depends on it.
+
+## Building from source
+
+```bash
+cargo build --release
+cargo test               # unit tests, plus sloths chatting over an in-memory network
+```
+
+Against a live mixnet, through a `kpclientd` (about ten minutes on namenlos):
+
+```bash
+SLOTH_LIVE_DAEMON=127.0.0.1:33000 cargo test --test sim live -- --ignored --nocapture
+```
+
+Offline, `scripts/local-mixnet.sh` runs a whole Katzenpost mixnet on 127.0.0.1 (needs a
+katzenpost checkout, Go 1.26+, and about 1.2 GiB of memory):
+
+```bash
+export REPO=~/src/katzenpost NET=~/local-mixnet
+scripts/local-mixnet.sh build
+scripts/local-mixnet.sh config
+scripts/local-mixnet.sh start && scripts/local-mixnet.sh wait
+SLOTH_LIVE_DAEMON=127.0.0.1:33000 cargo test --test sim live -- --ignored --nocapture
+scripts/local-mixnet.sh stop
+```
+
+Also:
+
+- `scripts/interop-hushphone.sh`: sloth and hushphone join each other's groups, offline.
+- `scripts/screenshot.sh`: redraws `docs/screenshot.png` (needs `rsvg-convert`).
+
+## Status
+
+Early: version 0.1.0.
+
+- **FreeBSD**: built and tested; sound through OSS.
+- **Linux**: should build; untested.
+- **OpenBSD**: should build, without Reticulum; untested.
+
+## License and links
+
+AGPL-3.0-only. See [LICENSE](LICENSE).
+
+- [Katzenpost](https://katzenpost.network): the mixnet
+- [pigeonhole_protocols](https://github.com/katzenpost/pigeonhole_protocols): the group protocol
+- [hushphone](https://github.com/katzenpost/hushphone): the same groups on a phone
