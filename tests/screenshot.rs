@@ -1,6 +1,7 @@
 //! The README's screenshot: three sloths over the in-memory Pigeonhole, driven by their keys,
 //! fill a few groups with text, a picture, a voice clip, a file and a poll; alice's screen is
-//! drawn with ratatui's TestBackend and written as SVG to $SLOTH_SCREENSHOT.
+//! drawn with ratatui's TestBackend and written as SVG to $SLOTH_SCREENSHOT, in the default theme or
+//! $SLOTH_THEME.
 //! `scripts/screenshot.sh` runs it and turns the SVG into docs/screenshot.png.
 
 use std::fmt::Write as _;
@@ -190,6 +191,8 @@ fn screenshot() {
     let files = base.path().join("to-send");
     std::fs::create_dir_all(&files).unwrap();
     let mut alice = Sloth::new(&w, &base.path().join("alice"), "alice", 1);
+    let theme = std::env::var("SLOTH_THEME").ok().filter(|t| !t.is_empty()).unwrap_or_else(|| sloth::theme::DEFAULT.into());
+    alice.app.theme = sloth::theme::load(&theme, sloth::theme::config_dir().as_deref()).unwrap();
     let mut bob = Sloth::new(&w, &base.path().join("bob"), "bob", 2);
     let mut carol = Sloth::new(&w, &base.path().join("carol"), "carol", 3);
 
@@ -280,7 +283,7 @@ fn screenshot() {
     }
 
     let buf = alice.draw();
-    std::fs::write(&out, svg(&buf)).unwrap();
+    std::fs::write(&out, svg(&buf, &colour(alice.app.theme.background, false))).unwrap();
     let text: String = (0..H).map(|y| (0..W).map(|x| buf[(x, y)].symbol()).collect::<String>() + "\n").collect();
     eprintln!("{text}");
 }
@@ -311,13 +314,13 @@ fn colour(c: Color, fg: bool) -> String {
     s.into()
 }
 
-/// The screen as SVG, a cell at a time; half and full blocks as rectangles, so pictures have no seams.
-fn svg(buf: &Buffer) -> String {
+/// The screen as SVG on `page`, a cell at a time; half and full blocks as rectangles, so pictures have no seams.
+fn svg(buf: &Buffer, page: &str) -> String {
     let (cw, ch) = (9.0f32, 19.0f32);
     let (pw, ph) = (W as f32 * cw + 24.0, H as f32 * ch + 24.0);
     let mut s = format!(
         "<svg xmlns='http://www.w3.org/2000/svg' width='{pw}' height='{ph}' viewBox='0 0 {pw} {ph}'>\n\
-         <rect width='100%' height='100%' rx='8' fill='#1a1b26'/>\n\
+         <rect width='100%' height='100%' rx='8' fill='{page}'/>\n\
          <g transform='translate(12 12)' font-family='JetBrainsMono Nerd Font Mono, DejaVu Sans Mono, monospace' font-size='15'>\n"
     );
     let rect = |s: &mut String, x: f32, y: f32, h: f32, fill: &str| {

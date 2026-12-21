@@ -21,6 +21,7 @@ use unicode_width::UnicodeWidthStr;
 use super::app::{App, BINDINGS, ChatState, Focus, Overlay, Picture, PromptKind};
 use crate::backend::Link;
 use crate::files;
+use crate::theme::Theme;
 
 /// The most rows a picture takes in the messages.
 pub const PICTURE_ROWS: u16 = 12;
@@ -71,33 +72,38 @@ impl Screen {
 }
 
 pub fn draw(f: &mut Frame, app: &mut App, screen: &mut Screen) {
+    let t = app.theme.clone();
+    if let Some(base) = t.base() {
+        f.render_widget(Block::default().style(base), f.area());
+    }
     let [main, status] = Layout::vertical([Constraint::Min(3), Constraint::Length(1)]).areas(f.area());
     let groups_w = if main.width < 70 { 18 } else { 26 };
     let [groups, chat] = Layout::horizontal([Constraint::Length(groups_w), Constraint::Min(20)]).areas(main);
-    draw_groups(f, app, groups);
-    draw_chat(f, app, screen, chat);
-    draw_status(f, app, status);
+    draw_groups(f, app, &t, groups);
+    draw_chat(f, app, &t, screen, chat);
+    draw_status(f, app, &t, status);
     if app.overlay.is_some() {
-        draw_overlay(f, app, screen);
+        draw_overlay(f, app, &t, screen);
     }
 }
 
-fn border(focused: bool) -> Block<'static> {
+fn border(t: &Theme, focused: bool) -> Block<'static> {
     let b = Block::default().borders(Borders::ALL).border_type(BorderType::Rounded);
-    if focused { b.border_style(Style::default().fg(Color::Cyan)) } else { b.border_style(Style::default().fg(Color::DarkGray)) }
+    // Titles in `muted` when not focused: `border` may be too faint to read.
+    b.border_style(t.fg(if focused { t.border_focused } else { t.border })).title_style(t.fg(if focused { t.border_focused } else { t.muted }))
 }
 
-fn draw_groups(f: &mut Frame, app: &App, area: Rect) {
-    let block = border(app.focus == Focus::Groups && app.overlay.is_none()).title(" Groups ");
+fn draw_groups(f: &mut Frame, app: &App, t: &Theme, area: Rect) {
+    let block = border(t, app.focus == Focus::Groups && app.overlay.is_none()).title(" Groups ");
     let inner = block.inner(area);
     f.render_widget(block, area);
     let order = app.order();
     if order.is_empty() {
         let p = Paragraph::new(vec![
-            Line::from("No groups yet.").dim(),
+            Line::from("No groups yet.").style(t.hint()),
             Line::from(""),
-            Line::from("Ctrl+N creates one;").dim(),
-            Line::from("Ctrl+O joins one.").dim(),
+            Line::from("Ctrl+N creates one;").style(t.hint()),
+            Line::from("Ctrl+O joins one.").style(t.hint()),
         ])
         .wrap(Wrap { trim: true });
         f.render_widget(p, inner);
@@ -113,7 +119,7 @@ fn draw_groups(f: &mut Frame, app: &App, area: Rect) {
             let unread = c.unread();
             let mut spans = vec![Span::raw(if selected { "▸ " } else { "  " })];
             if !c.joined() {
-                spans.push(Span::styled("… ", Style::default().fg(Color::Yellow)));
+                spans.push(Span::styled("… ", t.fg(t.warning)));
             }
             let width = inner.width.saturating_sub(2 + if unread > 0 { 5 } else { 0 } + if c.joined() { 0 } else { 2 }) as usize;
             let mut style = Style::default();
@@ -121,15 +127,15 @@ fn draw_groups(f: &mut Frame, app: &App, area: Rect) {
                 style = style.add_modifier(Modifier::BOLD);
             }
             if unread > 0 {
-                style = style.fg(Color::White);
+                style = style.fg(t.unread);
             }
             spans.push(Span::styled(clip(&name, width), style));
             if unread > 0 {
-                spans.push(Span::styled(format!(" ({})", unread.min(99)), Style::default().fg(Color::Yellow)));
+                spans.push(Span::styled(format!(" ({})", unread.min(99)), t.fg(t.warning)));
             }
             let mut l = Line::from(spans);
             if selected {
-                l = l.style(Style::default().bg(Color::Rgb(40, 40, 60)));
+                l = l.style(Style::default().bg(t.selection));
             }
             l
         })
@@ -202,18 +208,8 @@ fn time_of(ms: i64, now: DateTime<Local>) -> String {
 }
 
 /// A tint picked by the sender's key, so that a member cannot choose their own colour.
-fn tint(key: &[u8]) -> Color {
-    const T: [Color; 8] = [
-        Color::LightRed,
-        Color::LightGreen,
-        Color::LightYellow,
-        Color::LightBlue,
-        Color::LightMagenta,
-        Color::LightCyan,
-        Color::Rgb(255, 170, 90),
-        Color::Rgb(170, 200, 255),
-    ];
-    T[crate::text::tint(key) as usize % T.len()]
+fn tint(t: &Theme, key: &[u8]) -> Color {
+    t.sender(crate::text::tint(key) as usize)
 }
 
 /// One row of the messages, or a picture taking several.
@@ -254,6 +250,7 @@ fn shown_names(c: &ChatState) -> HashMap<Vec<u8>, String> {
 
 /// The rows of a group's messages, each with the id of the line it belongs to.
 fn items(app: &App, screen: &Screen, c: &ChatState, width: u16, want: &mut Vec<String>) -> Vec<(usize, Item)> {
+    let t = &app.theme;
     let now = Local::now();
     let names = shown_names(c);
     let text_w = width.saturating_sub(3) as usize;
@@ -262,13 +259,13 @@ fn items(app: &App, screen: &Screen, c: &ChatState, width: u16, want: &mut Vec<S
     for l in c.shown() {
         let id = l.line.id;
         let picked = app.cursor == Some(id) && app.focus == Focus::Messages;
-        let gutter = if picked { Span::styled("▌ ", Style::default().fg(Color::Cyan)) } else { Span::raw("  ") };
+        let gutter = if picked { Span::styled("▌ ", t.fg(t.accent)) } else { Span::raw("  ") };
         // A poll, shown at the line that brought it; its votes and closes are not shown.
         if let Some(poll) = c.polls.at(id).and_then(|p| p.view()) {
-            out.push((id, Item::Text(header(l, &names, now, gutter.clone()))));
+            out.push((id, Item::Text(header(t, l, &names, now, gutter.clone()))));
             let mine = c.polls.mine(id);
             let me = c.view.as_ref().map(|v| voter_id(&v.me)).unwrap_or_default();
-            for row in poll_rows(&poll, &mine, &voters, me, text_w, picked) {
+            for row in poll_rows(t, &poll, &mine, &voters, me, text_w, picked) {
                 let mut spans = vec![gutter.clone()];
                 spans.extend(row.spans);
                 out.push((id, Item::Text(Line::from(spans))));
@@ -278,11 +275,11 @@ fn items(app: &App, screen: &Screen, c: &ChatState, width: u16, want: &mut Vec<S
         if let Some(n) = &l.line.notice {
             for (i, row) in wrap(&crate::text::terminal(&plain(n)).0, text_w.saturating_sub(2)).into_iter().enumerate() {
                 let lead = if i == 0 { "— " } else { "  " };
-                out.push((id, Item::Text(Line::from(vec![gutter.clone(), Span::styled(format!("{lead}{row}"), Style::default().fg(Color::DarkGray).italic())]))));
+                out.push((id, Item::Text(Line::from(vec![gutter.clone(), Span::styled(format!("{lead}{row}"), t.fg(t.muted).italic())]))));
             }
             continue;
         }
-        out.push((id, Item::Text(header(l, &names, now, gutter.clone()))));
+        out.push((id, Item::Text(header(t, l, &names, now, gutter.clone()))));
         // A line with a file carries "[file name, size]" for clients that show only text; the
         // attachment row below says it better.
         let fallback = l.line.attachment.is_some() && l.line.text.starts_with("[file ") && l.line.text.ends_with(']');
@@ -299,7 +296,7 @@ fn items(app: &App, screen: &Screen, c: &ChatState, width: u16, want: &mut Vec<S
             let name = if hashed { "voice clip".to_string() } else { crate::text::identifier(&a.name, 80) };
             let size = crate::text::file_size(a.size);
             let what = match info {
-                None => Span::styled(format!("[file] {name} · {size} · arriving…"), Style::default().fg(Color::DarkGray)),
+                None => Span::styled(format!("[file] {name} · {size} · arriving…"), t.fg(t.muted)),
                 Some(i) if files::is_sound(&i.kind) => {
                     let length = i.duration.map(crate::voice::show_duration).unwrap_or_else(|| "?:??".into());
                     let playing = app.playing.as_ref().filter(|p| Some(&p.chat) == app.selected.as_ref() && p.line == id);
@@ -310,12 +307,12 @@ fn items(app: &App, screen: &Screen, c: &ChatState, width: u16, want: &mut Vec<S
                         }
                         None => format!("▶ {length}"),
                     };
-                    Span::styled(format!("[sound] {state} · {name}"), Style::default().fg(Color::LightGreen))
+                    Span::styled(format!("[sound] {state} · {name}"), t.fg(t.sound))
                 }
                 Some(i) if files::is_picture(&i.kind) => {
-                    Span::styled(format!("[picture] {name} · {size}"), Style::default().fg(Color::LightBlue))
+                    Span::styled(format!("[picture] {name} · {size}"), t.fg(t.picture))
                 }
-                Some(i) => Span::styled(format!("[file] {name} · {} · {size} · s saves it", i.kind), Style::default().fg(Color::LightYellow)),
+                Some(i) => Span::styled(format!("[file] {name} · {} · {size} · s saves it", i.kind), t.fg(t.file)),
             };
             out.push((id, Item::Text(Line::from(vec![gutter.clone(), what]))));
             if info.is_some_and(|i| files::is_picture(&i.kind)) {
@@ -325,12 +322,12 @@ fn items(app: &App, screen: &Screen, c: &ChatState, width: u16, want: &mut Vec<S
                         out.push((id, Item::Picture { file: a.file.clone(), size: screen.fit(img, max) }));
                     }
                     Some(Picture::Failed(e)) => {
-                        out.push((id, Item::Text(Line::from(vec![gutter.clone(), Span::styled(format!("(can't show it: {})", clip(e, 60)), Style::default().fg(Color::DarkGray))]))))
+                        out.push((id, Item::Text(Line::from(vec![gutter.clone(), Span::styled(format!("(can't show it: {})", clip(e, 60)), t.fg(t.muted))]))))
                     }
-                    Some(Picture::Loading) => out.push((id, Item::Text(Line::from(vec![gutter.clone(), Span::raw("(opening the picture…)").dim()])))),
+                    Some(Picture::Loading) => out.push((id, Item::Text(Line::from(vec![gutter.clone(), Span::raw("(opening the picture…)").style(t.hint())])))),
                     None => {
                         want.push(a.file.clone());
-                        out.push((id, Item::Text(Line::from(vec![gutter.clone(), Span::raw("(opening the picture…)").dim()]))));
+                        out.push((id, Item::Text(Line::from(vec![gutter.clone(), Span::raw("(opening the picture…)").style(t.hint())]))));
                     }
                 }
             }
@@ -353,12 +350,12 @@ fn voter_name(voters: &HashMap<[u8; 16], String>, v: &[u8; 16]) -> String {
 }
 
 /// How an availability is marked: ours on each option, and in the counts.
-fn mark(a: Option<&str>) -> (&'static str, Color) {
+fn mark(t: &Theme, a: Option<&str>) -> (&'static str, Color) {
     match a {
-        Some("yes") => ("✓", Color::LightGreen),
-        Some("maybe") => ("?", Color::LightYellow),
-        Some("no") => ("✗", Color::LightRed),
-        _ => (" ", Color::DarkGray),
+        Some("yes") => ("✓", t.vote_yes),
+        Some("maybe") => ("?", t.vote_maybe),
+        Some("no") => ("✗", t.vote_no),
+        _ => (" ", t.muted),
     }
 }
 
@@ -386,12 +383,12 @@ fn poll_state(poll: &PollView) -> String {
 
 /// A poll in the messages: its topic, mode and state, each option with our vote and its counts,
 /// and who has voted.
-fn poll_rows(poll: &PollView, mine: &[(String, String)], voters: &HashMap<[u8; 16], String>, me: [u8; 16], width: usize, picked: bool) -> Vec<Line<'static>> {
-    let accent = Style::default().fg(Color::LightMagenta);
+fn poll_rows(t: &Theme, poll: &PollView, mine: &[(String, String)], voters: &HashMap<[u8; 16], String>, me: [u8; 16], width: usize, picked: bool) -> Vec<Line<'static>> {
+    let accent = t.fg(t.poll);
     let mut out = Vec::new();
-    let mut title = vec![Span::styled("▣ poll", accent.add_modifier(Modifier::BOLD)), Span::styled(format!(" · {} · {}", poll.mode.name(), poll_state(poll)), Style::default().fg(Color::DarkGray))];
+    let mut title = vec![Span::styled("▣ poll", accent.add_modifier(Modifier::BOLD)), Span::styled(format!(" · {} · {}", poll.mode.name(), poll_state(poll)), t.fg(t.muted))];
     if let Some(c) = &poll.creator {
-        title.push(Span::styled(format!(" · by {}", voter_name(voters, c)), Style::default().fg(Color::DarkGray)));
+        title.push(Span::styled(format!(" · by {}", voter_name(voters, c)), t.fg(t.muted)));
     }
     out.push(Line::from(title));
     for row in wrap(&crate::text::identifier(&poll.topic, crate::polls::TOPIC_MAX * 2), width.saturating_sub(2)) {
@@ -400,18 +397,18 @@ fn poll_rows(poll: &PollView, mine: &[(String, String)], voters: &HashMap<[u8; 1
     let names: Vec<String> = poll.options.iter().map(|o| crate::text::identifier(&o.text, 40)).collect();
     let name_w = names.iter().map(|n| n.width()).max().unwrap_or(0).min(width.saturating_sub(30).max(8));
     for (i, (o, name)) in poll.options.iter().zip(&names).enumerate() {
-        let (m, colour) = mark(mine.iter().find(|(s, _)| *s == o.id).map(|(_, a)| a.as_str()));
+        let (m, colour) = mark(t, mine.iter().find(|(s, _)| *s == o.id).map(|(_, a)| a.as_str()));
         let number = if i < 9 { format!("{} ", i + 1) } else { "  ".into() };
         let name = clip(name, name_w);
         let pad = " ".repeat(name_w.saturating_sub(name.width()));
         out.push(Line::from(vec![
             Span::styled("│ ", accent),
-            Span::styled(number, Style::default().fg(Color::DarkGray)),
+            Span::styled(number, t.fg(t.muted)),
             Span::raw("["),
             Span::styled(m, Style::default().fg(colour).add_modifier(Modifier::BOLD)),
             Span::raw("] "),
             Span::raw(format!("{name}{pad}  ")),
-            Span::styled(counts(poll, o), Style::default().fg(Color::Gray)),
+            Span::styled(counts(poll, o), t.fg(t.secondary)),
         ]));
     }
     let who: Vec<String> = poll.ballots.iter().map(|b| voter_name(voters, &b.voter)).collect();
@@ -423,12 +420,12 @@ fn poll_rows(poll: &PollView, mine: &[(String, String)], voters: &HashMap<[u8; 1
         }
     }
     for row in wrap(&foot, width.saturating_sub(2)) {
-        out.push(Line::from(vec![Span::styled("└ ", accent), Span::styled(row, Style::default().fg(Color::DarkGray))]));
+        out.push(Line::from(vec![Span::styled("└ ", accent), Span::styled(row, t.fg(t.muted))]));
     }
     out
 }
 
-fn header(l: &LineView, names: &HashMap<Vec<u8>, String>, now: DateTime<Local>, gutter: Span<'static>) -> Line<'static> {
+fn header(t: &Theme, l: &LineView, names: &HashMap<Vec<u8>, String>, now: DateTime<Local>, gutter: Span<'static>) -> Line<'static> {
     let who = if l.mine {
         "me".to_string()
     } else {
@@ -436,9 +433,9 @@ fn header(l: &LineView, names: &HashMap<Vec<u8>, String>, now: DateTime<Local>, 
     };
     let mut spans = vec![
         gutter,
-        Span::styled(time_of(l.line.time, now), Style::default().fg(Color::DarkGray)),
+        Span::styled(time_of(l.line.time, now), t.fg(t.timestamp)),
         Span::raw(" "),
-        Span::styled(who, Style::default().fg(if l.mine { Color::Gray } else { tint(&l.line.sender) }).add_modifier(Modifier::BOLD)),
+        Span::styled(who, Style::default().fg(if l.mine { t.secondary } else { tint(t, &l.line.sender) }).add_modifier(Modifier::BOLD)),
     ];
     if l.mine {
         let mark = match (l.line.status, l.acked) {
@@ -446,7 +443,7 @@ fn header(l: &LineView, names: &HashMap<Vec<u8>, String>, now: DateTime<Local>, 
             (Status::Sent, true) => " ✓✓",
             (Status::Sent, false) => " ✓",
         };
-        spans.push(Span::styled(mark, Style::default().fg(Color::DarkGray)));
+        spans.push(Span::styled(mark, t.fg(t.mark)));
     }
     Line::from(spans)
 }
@@ -456,15 +453,15 @@ pub fn group_code(code: &str) -> String {
     code.chars().collect::<Vec<_>>().chunks(8).map(|c| c.iter().collect::<String>()).collect::<Vec<_>>().join(" ")
 }
 
-fn draw_chat(f: &mut Frame, app: &mut App, screen: &mut Screen, area: Rect) {
+fn draw_chat(f: &mut Frame, app: &mut App, t: &Theme, screen: &mut Screen, area: Rect) {
     let focused_msgs = app.focus == Focus::Messages && app.overlay.is_none();
     let Some(id) = app.selected.clone() else {
-        let block = border(focused_msgs);
+        let block = border(t, focused_msgs);
         let inner = block.inner(area);
         f.render_widget(block, area);
         let p = Paragraph::new(vec![
             Line::from("sloth").bold(),
-            Line::from("Group chat over Pigeonhole, through the Katzenpost mixnet or a Reticulum mesh.").dim(),
+            Line::from("Group chat over Pigeonhole, through the Katzenpost mixnet or a Reticulum mesh.").style(t.hint()),
             Line::from(""),
             Line::from("Ctrl+N creates a group, Ctrl+O joins one by voucher, F1 lists every key."),
         ])
@@ -484,19 +481,19 @@ fn draw_chat(f: &mut Frame, app: &mut App, screen: &mut Screen, area: Rect) {
         let mut others: Vec<String> = names.iter().filter(|(k, _)| **k != view.me.to_vec()).map(|(_, n)| n.clone()).collect();
         others.sort();
         let who = if others.is_empty() { "only you".to_string() } else { format!("you, {}", others.join(", ")) };
-        title.push(Span::styled(format!("· {} ", clip(&who, 60)), Style::default().fg(Color::DarkGray)));
+        title.push(Span::styled(format!("· {} ", clip(&who, 60)), t.fg(t.muted)));
         if view.adding {
-            title.push(Span::styled("· adding a member (x stops) ", Style::default().fg(Color::Yellow)));
+            title.push(Span::styled("· adding a member (x stops) ", t.fg(t.warning)));
         }
         if view.unsent > 0 {
-            title.push(Span::styled(format!("· {} to write ", view.unsent), Style::default().fg(Color::DarkGray)));
+            title.push(Span::styled(format!("· {} to write ", view.unsent), t.fg(t.muted)));
         }
     }
-    let block = border(focused_msgs).title(Line::from(title));
+    let block = border(t, focused_msgs).title(Line::from(title));
     let inner = block.inner(msgs);
     f.render_widget(block, msgs);
     if !joined {
-        draw_voucher(f, &view, inner);
+        draw_voucher(f, t, &view, inner);
     } else {
         draw_messages(f, app, screen, &id, inner);
     }
@@ -507,16 +504,17 @@ fn draw_chat(f: &mut Frame, app: &mut App, screen: &mut Screen, area: Rect) {
             Some(d) => format!(" ● recording {} — Ctrl+T again sends, Esc drops it ", crate::voice::show_duration(d)),
             None => " Message ".to_string(),
         };
-        let mut b = border(app.focus == Focus::Editor && app.overlay.is_none()).title(title);
+        let mut b = border(t, app.focus == Focus::Editor && app.overlay.is_none()).title(title);
         if rec.is_some() {
-            b = b.border_style(Style::default().fg(Color::Red));
+            b = b.border_style(t.fg(t.recording));
         }
         app.editor.set_block(b);
+        app.editor.set_placeholder_style(t.fg(t.muted));
         f.render_widget(&app.editor, editor);
     }
 }
 
-fn draw_voucher(f: &mut Frame, view: &pigeonhole_protocols::protocols::katzenqt1::client::ChatView, area: Rect) {
+fn draw_voucher(f: &mut Frame, t: &Theme, view: &pigeonhole_protocols::protocols::katzenqt1::client::ChatView, area: Rect) {
     let mut lines = vec![Line::from(vec![Span::raw("Joining "), Span::styled(crate::text::name(&view.name), Style::default().add_modifier(Modifier::BOLD))])];
     lines.push(Line::from(""));
     if view.minting || view.code.is_empty() {
@@ -530,16 +528,18 @@ fn draw_voucher(f: &mut Frame, view: &pigeonhole_protocols::protocols::katzenqt1
         .unwrap_or_default();
     lines.push(Line::from("Give this voucher to a member of the group; they add you with it (Ctrl+A in sloth). Once they have, the group opens here."));
     lines.push(Line::from(""));
-    lines.push(Line::from(Span::styled(group_code(&view.code), Style::default().fg(Color::Yellow).add_modifier(Modifier::BOLD))));
+    lines.push(Line::from(Span::styled(group_code(&view.code), t.fg(t.warning).add_modifier(Modifier::BOLD))));
     lines.push(Line::from(vec![Span::raw("check "), Span::styled(check.clone(), Style::default().add_modifier(Modifier::BOLD)), Span::raw(": their screen shows the same once they have it")]));
     lines.push(Line::from(""));
-    lines.push(Line::from("p plays it by sound · y copies it · x stops joining").dim());
+    lines.push(Line::from("p plays it by sound · y copies it · x stops joining").style(t.hint()));
     lines.push(Line::from(""));
     let text_h = lines.len() as u16 + 1;
     let qr = crate::qr::lines(&view.code);
     let qr_w = qr.first().map_or(0, |r| r.chars().count() as u16);
     f.render_widget(Paragraph::new(lines).wrap(Wrap { trim: true }), area);
-    // The QR code, if it fits whole below the text.
+    // The QR code, if it fits whole below the text: black on white whatever the theme, for what
+    // reads it.
+    // Black on white whatever the theme: what reads it needs the contrast.
     let room = area.height.saturating_sub(text_h + 2);
     if (qr.len() as u16) <= room && qr_w <= area.width {
         let at = Rect { x: area.x, y: area.y + text_h + 2, width: qr_w, height: qr.len() as u16 };
@@ -558,7 +558,7 @@ fn draw_messages(f: &mut Frame, app: &mut App, screen: &mut Screen, id: &str, ar
         app.want_picture(&file);
     }
     if all.is_empty() {
-        f.render_widget(Paragraph::new("No messages yet.").dim(), area);
+        f.render_widget(Paragraph::new("No messages yet.").style(app.theme.hint()), area);
         return;
     }
     let h = area.height as usize;
@@ -612,7 +612,7 @@ fn draw_messages(f: &mut Frame, app: &mut App, screen: &mut Screen, id: &str, ar
                     let vis_bottom = bottom.min(start + h);
                     for r in vis_top..vis_bottom {
                         let y = area.y + (r - start) as u16;
-                        f.render_widget(Paragraph::new("  ┆ (picture: scroll to see it whole)").dim(), Rect { x: area.x, y, width: area.width, height: 1 });
+                        f.render_widget(Paragraph::new("  ┆ (picture: scroll to see it whole)").style(app.theme.hint()), Rect { x: area.x, y, width: area.width, height: 1 });
                     }
                 }
             }
@@ -621,23 +621,31 @@ fn draw_messages(f: &mut Frame, app: &mut App, screen: &mut Screen, id: &str, ar
     screen.forget_except(&used);
 }
 
-fn draw_status(f: &mut Frame, app: &App, area: Rect) {
+fn draw_status(f: &mut Frame, app: &App, t: &Theme, area: Rect) {
     let (dot, label) = match app.link {
-        Link::Online => (Color::Green, "online"),
-        Link::Connecting => (Color::Yellow, "connecting"),
-        Link::Offline => (Color::Yellow, "daemon offline"),
-        Link::Unreachable => (Color::Red, "unreachable"),
+        Link::Online => (t.online, "online"),
+        Link::Connecting => (t.connecting, "connecting"),
+        Link::Offline => (t.offline, "daemon offline"),
+        Link::Unreachable => (t.unreachable, "unreachable"),
     };
-    let mut spans = vec![Span::styled(" ● ", Style::default().fg(dot)), Span::raw(label)];
+    let mut spans = vec![Span::styled(" ● ", t.fg(dot)), Span::raw(label)];
     if let Some(n) = &app.notice {
         spans.push(Span::raw("  "));
         let text = crate::text::identifier(&n.text, 300);
-        spans.push(Span::styled(text, if n.error { Style::default().fg(Color::LightRed) } else { Style::default().fg(Color::Gray) }));
+        spans.push(Span::styled(text, t.fg(if n.error { t.error } else { t.secondary })));
     }
     let help = " F1 help ";
     let [left, right] = Layout::horizontal([Constraint::Min(10), Constraint::Length(help.len() as u16)]).areas(area);
     f.render_widget(Paragraph::new(Line::from(spans)), left);
-    f.render_widget(Paragraph::new(help).dim(), right);
+    f.render_widget(Paragraph::new(help).style(t.hint()), right);
+}
+
+/// Clear `r` for what opens over the rest, in the theme's colours for it.
+fn clear(f: &mut Frame, t: &Theme, r: Rect) {
+    f.render_widget(Clear, r);
+    if let Some(s) = t.popup() {
+        f.render_widget(Block::default().style(s), r);
+    }
 }
 
 /// A rectangle `w` by `h` in the middle of `area`, shrunk to fit.
@@ -646,30 +654,30 @@ fn centered(area: Rect, w: u16, h: u16) -> Rect {
     Rect { x: area.x + (area.width - w) / 2, y: area.y + (area.height - h) / 2, width: w, height: h }
 }
 
-fn draw_overlay(f: &mut Frame, app: &mut App, screen: &mut Screen) {
+fn draw_overlay(f: &mut Frame, app: &mut App, t: &Theme, screen: &mut Screen) {
     let area = f.area();
     match &mut app.overlay {
         Some(Overlay::Help) => {
             let mut lines: Vec<Line> = BINDINGS
                 .iter()
-                .map(|(k, what)| Line::from(vec![Span::styled(format!("{k:<24}"), Style::default().fg(Color::Cyan)), Span::raw(*what)]))
+                .map(|(k, what)| Line::from(vec![Span::styled(format!("{k:<24}"), t.fg(t.accent)), Span::raw(*what)]))
                 .collect();
             lines.push(Line::from(""));
             lines.push(Line::from(format!(
                 "Pictures: {}. Hold to talk: {}.",
                 if screen.kitty() { "kitty graphics" } else { "half blocks (no kitty graphics here)" },
                 if app.talk.releases { "yes, key releases are reported" } else { "press Ctrl+T to start and again to send (no key releases seen yet)" }
-            )).dim());
+            )).style(t.hint()));
             let r = centered(area, 110, lines.len() as u16 + 4);
-            f.render_widget(Clear, r);
-            f.render_widget(Paragraph::new(lines).wrap(Wrap { trim: false }).block(border(true).title(" Keys — Esc closes ")), r);
+            clear(f, t, r);
+            f.render_widget(Paragraph::new(lines).wrap(Wrap { trim: false }).block(border(t, true).title(" Keys — Esc closes ")), r);
         }
         Some(Overlay::ConfirmLeave(id)) => {
             let name = app.chats.get(id.as_str()).and_then(|c| c.view.as_ref()).map(|v| crate::text::name(&v.name)).unwrap_or_default();
             let r = centered(area, 60, 5);
-            f.render_widget(Clear, r);
-            let p = Paragraph::new(vec![Line::from(format!("Leave {name}? Its messages go with it.")), Line::from(""), Line::from("y leaves · any other key stays").dim()])
-                .block(border(true).title(" Leave "));
+            clear(f, t, r);
+            let p = Paragraph::new(vec![Line::from(format!("Leave {name}? Its messages go with it.")), Line::from(""), Line::from("y leaves · any other key stays").style(t.hint())])
+                .block(border(t, true).title(" Leave "));
             f.render_widget(p, r);
         }
         Some(Overlay::Prompt(p)) => {
@@ -685,21 +693,21 @@ fn draw_overlay(f: &mut Frame, app: &mut App, screen: &mut Screen) {
             let w = 80.min(area.width);
             let hint_rows = wrap(&p.hint, w.saturating_sub(4) as usize).len() as u16;
             let r = centered(area, w, 3 + hint_rows + 3);
-            f.render_widget(Clear, r);
-            let block = border(true).title(title);
+            clear(f, t, r);
+            let block = border(t, true).title(title);
             let inner = block.inner(r);
             f.render_widget(block, r);
             let [input, gap, hint] = Layout::vertical([Constraint::Length(3), Constraint::Length(0), Constraint::Min(1)]).areas(inner);
             let _ = gap;
-            p.input.set_block(Block::default().borders(Borders::ALL).border_type(BorderType::Plain).border_style(Style::default().fg(Color::DarkGray)));
+            p.input.set_block(Block::default().borders(Borders::ALL).border_type(BorderType::Plain).border_style(t.fg(t.border)));
             f.render_widget(&p.input, input);
-            f.render_widget(Paragraph::new(p.hint.clone()).wrap(Wrap { trim: true }).dim(), hint);
+            f.render_widget(Paragraph::new(p.hint.clone()).wrap(Wrap { trim: true }).style(t.hint()), hint);
         }
         Some(Overlay::Picture(file)) => {
             let file = file.clone();
             let r = Rect { x: area.x + 1, y: area.y + 1, width: area.width.saturating_sub(2), height: area.height.saturating_sub(2) };
-            f.render_widget(Clear, r);
-            let block = border(true).title(" Picture — Esc closes ");
+            clear(f, t, r);
+            let block = border(t, true).title(" Picture — Esc closes ");
             let inner = block.inner(r);
             f.render_widget(block, r);
             match app.pictures.get(&file) {
@@ -724,10 +732,10 @@ fn draw_overlay(f: &mut Frame, app: &mut App, screen: &mut Screen) {
             let voters = voter_names(c, &shown_names(c));
             let mine = c.polls.mine(line);
             let w = 90.min(area.width);
-            let lines = poll_detail(&poll, &mine, &voters, option, w.saturating_sub(4) as usize);
+            let lines = poll_detail(t, &poll, &mine, &voters, option, w.saturating_sub(4) as usize);
             let r = centered(area, w, lines.len() as u16 + 2);
-            f.render_widget(Clear, r);
-            f.render_widget(Paragraph::new(lines).block(border(true).title(" Poll — Esc closes ")), r);
+            clear(f, t, r);
+            f.render_widget(Paragraph::new(lines).block(border(t, true).title(" Poll — Esc closes ")), r);
         }
         None => {}
     }
@@ -735,24 +743,24 @@ fn draw_overlay(f: &mut Frame, app: &mut App, screen: &mut Screen) {
 
 /// A poll to vote in: each option with our vote, its counts and who chose what, the one picked
 /// marked, and the keys.
-fn poll_detail(poll: &PollView, mine: &[(String, String)], voters: &HashMap<[u8; 16], String>, picked: usize, width: usize) -> Vec<Line<'static>> {
+fn poll_detail(t: &Theme, poll: &PollView, mine: &[(String, String)], voters: &HashMap<[u8; 16], String>, picked: usize, width: usize) -> Vec<Line<'static>> {
     let mut out: Vec<Line> = wrap(&crate::text::identifier(&poll.topic, crate::polls::TOPIC_MAX * 2), width)
         .into_iter()
         .map(|r| Line::from(Span::styled(r, Style::default().add_modifier(Modifier::BOLD))))
         .collect();
     let by = poll.creator.map(|c| format!(" · made by {}", voter_name(voters, &c))).unwrap_or_default();
-    out.push(Line::from(format!("{} · {}{by}", poll.mode.name(), poll_state(poll))).dim());
+    out.push(Line::from(format!("{} · {}{by}", poll.mode.name(), poll_state(poll))).style(t.hint()));
     out.push(Line::from(""));
     for (i, o) in poll.options.iter().enumerate() {
-        let (m, colour) = mark(mine.iter().find(|(s, _)| *s == o.id).map(|(_, a)| a.as_str()));
+        let (m, colour) = mark(t, mine.iter().find(|(s, _)| *s == o.id).map(|(_, a)| a.as_str()));
         let here = i == picked;
         let mut style = Style::default();
         if here {
-            style = style.add_modifier(Modifier::BOLD).bg(Color::Rgb(40, 40, 60));
+            style = style.add_modifier(Modifier::BOLD).bg(t.selection);
         }
         out.push(
             Line::from(vec![
-                Span::styled(if here { "▸ " } else { "  " }, Style::default().fg(Color::Cyan)),
+                Span::styled(if here { "▸ " } else { "  " }, t.fg(t.accent)),
                 Span::raw("["),
                 Span::styled(m, Style::default().fg(colour).add_modifier(Modifier::BOLD)),
                 Span::raw("] "),
@@ -771,7 +779,7 @@ fn poll_detail(poll: &PollView, mine: &[(String, String)], voters: &HashMap<[u8;
         let who: Vec<String> = by_choice.into_iter().filter(|(_, w)| !w.is_empty()).map(|(a, w)| format!("{a}: {}", w.join(", "))).collect();
         let detail = if who.is_empty() { counts(poll, o) } else { format!("{} — {}", counts(poll, o), who.join("; ")) };
         for row in wrap(&detail, width.saturating_sub(6)) {
-            out.push(Line::from(Span::styled(format!("      {row}"), Style::default().fg(Color::Gray))));
+            out.push(Line::from(Span::styled(format!("      {row}"), t.fg(t.secondary))));
         }
     }
     out.push(Line::from(""));
@@ -785,7 +793,7 @@ fn poll_detail(poll: &PollView, mine: &[(String, String)], voters: &HashMap<[u8;
         format!("↑↓ pick · {set} · Space cycles · u unmarks · c closes it (its maker) · Esc")
     };
     for row in wrap(&keys, width) {
-        out.push(Line::from(row).dim());
+        out.push(Line::from(row).style(t.hint()));
     }
     out
 }

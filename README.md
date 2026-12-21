@@ -95,6 +95,30 @@ keyboard protocol. [Ghostty](https://ghostty.org), kitty and WezTerm have both. 
 get pictures in half blocks and press-to-start, press-to-send talking. `F1` shows what sloth
 found.
 
+### Themes
+
+sloth draws in Tokyo Night unless told otherwise. Built in: `tokyo-night`, `classic` (sloth's
+first look, in the terminal's own colours), `catppuccin-mocha`, `everforest-dark`,
+`gruvbox-dark`, `kanagawa` and `nord`, their palettes copied from those projects.
+
+```bash
+sloth --list-themes
+sloth --theme nord
+```
+
+Or in `~/.config/sloth/config.toml`:
+
+```toml
+theme = "gruvbox-dark"
+transparent_background = true   # keep the terminal's own background
+```
+
+A theme is a TOML file: a `[palette]` of `#rrggbb` colours copied from anywhere, and `[roles]`
+saying which colour each part of the screen takes (the files in `themes/` name every role). Your
+own go in `~/.config/sloth/themes/NAME.toml`; one named like a built-in replaces it. Colours are
+24-bit where `COLORTERM` is `truecolor` or `24bit`, the nearest of 256 otherwise, and none with
+`NO_COLOR` set.
+
 ### Where things are kept
 
 | What | Where | Flag |
@@ -102,6 +126,7 @@ found.
 | Chats, sealed | `$XDG_DATA_HOME/sloth/state` (usually `~/.local/share/sloth/state`) | `--data DIR` |
 | Their key, locked by your passphrase | `state.key` beside it | |
 | Files you save | `~/sloth/received/` | `--files DIR` |
+| Theme choice, your themes | `~/.config/sloth/config.toml`, `~/.config/sloth/themes/` | `--theme NAME` |
 
 ## How it works
 
@@ -153,7 +178,8 @@ scripts/local-mixnet.sh stop
 Also:
 
 - `scripts/interop-hushphone.sh`: sloth and hushphone join each other's groups, offline.
-- `scripts/screenshot.sh`: redraws `docs/screenshot.png` (needs `rsvg-convert`).
+- `scripts/screenshot.sh [THEME [OUT.png]]`: redraws `docs/screenshot.png`, or draws the same
+  screen in another theme (needs `rsvg-convert`).
 
 ## Status
 

@@ -3799,6 +3799,7 @@ dependencies = [
  "sha3 0.10.9",
  "tempfile",
  "tokio",
+ "toml",
  "unicode-normalization",
  "unicode-security",
  "unicode-segmentation",

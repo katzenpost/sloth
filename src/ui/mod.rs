@@ -2,6 +2,8 @@
 //! it (for key releases, so that the talk key can be held), and pictures through ratatui-image.
 
 pub mod app;
+#[cfg(test)]
+mod demo;
 pub mod draw;
 
 use std::io::Write;
@@ -33,6 +35,7 @@ pub struct Setup {
     pub name: String,
     pub keys: Keys,
     pub wire_version: u64,
+    pub theme: crate::theme::Theme,
 }
 
 /// Standard output and error as they were while the screen is ours: libraries print (rustic_audio
@@ -113,6 +116,7 @@ pub fn run(setup: Setup) -> Result<(), String> {
     );
     let log = setup.cache_dir.join("sloth.log");
     let mut app = App::new(cmd, tx, setup.files_dir, setup.cache_dir, setup.name);
+    app.theme = setup.theme;
 
     enable_raw_mode().map_err(|e| e.to_string())?;
     let mut out = std::io::stdout();

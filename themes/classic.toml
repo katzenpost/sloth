@@ -1,0 +1,32 @@
+# Classic: sloth's look before it had themes, in the terminal's own colours.
+description = "sloth's first look, in the terminal's own colours"
+
+[roles]
+background = "default"
+surface = "default"
+text = "default"
+dim = "default"          # the terminal's faint text
+muted = "darkgray"
+secondary = "gray"
+timestamp = "darkgray"
+border = "darkgray"
+border_focused = "cyan"
+accent = "cyan"
+selection = "#28283c"
+unread = "white"
+warning = "yellow"
+error = "lightred"
+recording = "red"
+picture = "lightblue"
+sound = "lightgreen"
+file = "lightyellow"
+poll = "lightmagenta"
+mark = "darkgray"
+vote_yes = "lightgreen"
+vote_maybe = "lightyellow"
+vote_no = "lightred"
+online = "green"
+connecting = "yellow"
+offline = "yellow"
+unreachable = "red"
+senders = ["lightred", "lightgreen", "lightyellow", "lightblue", "lightmagenta", "lightcyan", "#ffaa5a", "#aac8ff"]

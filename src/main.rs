@@ -5,7 +5,7 @@ use zeroize::Zeroizing;
 
 const USAGE: &str = "usage: sloth [--transport mixnet|reticulum] [--daemon ADDRESS] [--replica HOST:PORT]
              [--box-size N] [--data DIR] [--files DIR] [--name NAME] [--wire-version 3|4|5]
-             [--passphrase-file FILE] [--sim SOCKET | --memory]
+             [--passphrase-file FILE] [--theme NAME] [--list-themes] [--sim SOCKET | --memory]
 
   --transport T     how Pigeonhole is reached: mixnet, the Katzenpost mixnet through kpclientd
                     (default), or reticulum, a Reticulum mesh in pure Rust
@@ -20,6 +20,10 @@ const USAGE: &str = "usage: sloth [--transport mixnet|reticulum] [--daemon ADDRE
   --wire-version N  the katzenqt1 wire version written and minted: 3, 4 (default) or 5
   --passphrase-file FILE  read the passphrase that seals the state from FILE's first line
                     instead of asking for it
+  --theme NAME      the colours: tokyo-night (default), classic, catppuccin-mocha,
+                    everforest-dark, gruvbox-dark, kanagawa, nord, or one of yours in
+                    ~/.config/sloth/themes; or say theme = \"NAME\" in ~/.config/sloth/config.toml
+  --list-themes     list the themes there are
   --sim SOCKET      for testing: pigeonhole-sim at SOCKET instead of a transport
   --memory          for testing: an in-memory Pigeonhole; nothing leaves this process";
 
@@ -34,6 +38,7 @@ fn main() {
     let mut transport = "mixnet".to_string();
     let mut box_size = sloth::mesh::BOX_SIZE;
     let mut passphrase_file: Option<PathBuf> = None;
+    let mut theme: Option<String> = None;
     let mut seen = Vec::new();
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
@@ -59,6 +64,11 @@ fn main() {
                 name = Some(n);
             }
             "--passphrase-file" => passphrase_file = Some(PathBuf::from(value())),
+            "--theme" => theme = Some(value()),
+            "--list-themes" => {
+                print!("{}", sloth::theme::list(sloth::theme::config_dir().as_deref()));
+                return;
+            }
             "--wire-version" => match value().as_str() {
                 "3" => wire_version = 3,
                 "4" => wire_version = 4,
@@ -80,6 +90,11 @@ fn main() {
     if let Err(e) = check(&transport, &seen) {
         fail(&e);
     }
+    // Picked before the passphrase is asked for, so that a wrong theme is told at once.
+    let theme = sloth::theme::pick(theme.as_deref(), sloth::theme::config_dir().as_deref(), sloth::theme::Depth::from_env()).unwrap_or_else(|e| {
+        eprintln!("sloth: {e}");
+        std::process::exit(2)
+    });
     if transport == "reticulum" {
         let r = replica.expect("checked");
         if let Err(e) = sloth::mesh::host_port(&r) {
@@ -116,6 +131,7 @@ fn main() {
         name,
         keys: Keys::Given(key),
         wire_version,
+        theme,
     };
     if let Err(e) = sloth::ui::run(setup) {
         eprintln!("sloth: {e}");
