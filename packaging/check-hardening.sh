@@ -31,9 +31,19 @@ shift $((OPTIND - 1))
 if [ -n "$build" ]; then
 	# Found by what it says, not where: cargo has laid out its build directory in more than one
 	# way (build/highctidh-HASH/output, and in newer releases a directory per package).
-	out=$(find "$build" -type f -name output -exec grep -l 'rerun-if-env-changed=HIGHCTIDH_LIB_DIR' {} + |
-		head -n 1)
-	[ -n "$out" ] || fail "no highctidh build script output under $build"
+	marker='rerun-if-env-changed=HIGHCTIDH_LIB_DIR'
+	out=$(find "$build" -type f -name output -exec grep -l "$marker" {} + 2>/dev/null | head -n 1)
+	# Any small file saying it, whatever its name.
+	[ -n "$out" ] || out=$(find "$build" -type f -size -256k -exec grep -l "$marker" {} + 2>/dev/null | head -n 1)
+	if [ -z "$out" ]; then
+		echo "check-hardening: what $build holds of highctidh:" >&2
+		find "$build" -path '*highctidh*' 2>/dev/null | head -n 40 >&2
+		if command -v cargo >/dev/null; then
+			echo "check-hardening: cargo's directories here:" >&2
+			cargo metadata --format-version 1 --no-deps 2>/dev/null | grep -o '"[a-z_]*directory":"[^"]*"' >&2 || true
+		fi
+		fail "no highctidh build script output under $build"
+	fi
 	for flag in -fstack-protector-strong -D_FORTIFY_SOURCE=2 -fPIE -fstack-clash-protection; do
 		grep -Eq "^(HOST_|TARGET_)CFLAGS = Some\(.*$flag" "$out" ||
 			fail "$flag did not reach highctidh's C build ($out)"
