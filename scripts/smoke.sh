@@ -27,7 +27,13 @@ fail() {
 	done
 	ls -la "$dir" >&2
 	# A sandbox that kills (OpenBSD's pledge) says so in the kernel's messages, and leaves a core.
-	dmesg 2>/dev/null | tail -n 8 >&2 || true
+	{ dmesg; cat /var/log/messages; } 2>/dev/null | grep -i -e pledge -e unveil | tail -n 8 >&2 || true
+	if [ "$(uname)" = OpenBSD ] && [ -z "${SMOKE_TRACED-}" ]; then
+		# Once more, traced: the last system calls before a sandbox killed it.
+		SMOKE_TRACED=1 sed -i "s|^TERM=|ktrace -i -f $dir/ktrace.out env TERM=|" "$dir/run.sh"
+		SMOKE_TRACED=1 tmux_run
+		kdump -f "$dir/ktrace.out" 2>/dev/null | grep -v -e ' GIO ' -e '  "' | tail -n 60 >&2 || true
+	fi
 	ls -la ./*.core "$dir"/*.core 2>/dev/null >&2 || true
 	exit 1
 }
