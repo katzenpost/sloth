@@ -29,7 +29,10 @@ done
 shift $((OPTIND - 1))
 
 if [ -n "$build" ]; then
-	out=$(find "$build" -path '*/build/highctidh-*/output' | head -n 1)
+	# Found by what it says, not where: cargo has laid out its build directory in more than one
+	# way (build/highctidh-HASH/output, and in newer releases a directory per package).
+	out=$(find "$build" -type f -name output -exec grep -l 'rerun-if-env-changed=HIGHCTIDH_LIB_DIR' {} + |
+		head -n 1)
 	[ -n "$out" ] || fail "no highctidh build script output under $build"
 	for flag in -fstack-protector-strong -D_FORTIFY_SOURCE=2 -fPIE -fstack-clash-protection; do
 		grep -Eq "^(HOST_|TARGET_)CFLAGS = Some\(.*$flag" "$out" ||
