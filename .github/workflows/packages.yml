@@ -132,8 +132,9 @@ jobs:
           path: dist/*.pkg
 
   # The port in packaging/openbsd, in an OpenBSD 8.0 VM. Its distinfo names the release tarball,
-  # so this builds that from the checkout as above. Its package is named for OpenBSD 8.0 amd64,
-  # which its WANTLIB versions tie it to, and installed again from that name.
+  # so this builds that from the checkout as above. Its package keeps the name the ports tree
+  # gives it, sloth-X.Y.Z.tgz: pkg_add refuses one renamed. It is for OpenBSD 8.0 amd64, which
+  # its WANTLIB versions tie it to.
   openbsd:
     runs-on: ubuntu-24.04
     steps:
@@ -174,9 +175,9 @@ jobs:
             sloth --help >/dev/null && sloth --list-themes
             v=$(make show=V)
             mkdir -p $top/dist
-            cp $(find /usr/ports/packages -name sloth-$v.tgz | head -1) $top/dist/sloth-$v-openbsd-$(uname -r)-$(uname -m).tgz
+            cp $(find /usr/ports/packages -name sloth-$v.tgz | head -1) $top/dist/
             pkg_delete sloth
-            pkg_add -D unsigned $top/dist/sloth-$v-openbsd-*.tgz
+            pkg_add -D unsigned $top/dist/sloth-$v.tgz
             sloth --help >/dev/null && sloth --list-themes
             pkg_info -L sloth
             sh $top/packaging/check-hardening.sh -b $(make show=WRKDIR) /usr/local/bin/sloth

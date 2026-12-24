@@ -34,7 +34,8 @@ sloth does not use semantic versioning. Every release bumps only the last number
    - `sloth-X.Y.Z-1-x86_64.pkg.tar.zst`: for Arch, built with `makepkg` in `archlinux:latest`;
    - `sloth-X.Y.Z.pkg`: for FreeBSD 15 and HardenedBSD 15 amd64, the port built in a FreeBSD
      15.2 VM;
-   - `sloth-X.Y.Z-openbsd-8.0-amd64.tgz`: for OpenBSD 8.0 amd64, the port built in a VM;
+   - `sloth-X.Y.Z.tgz`: for OpenBSD 8.0 amd64, the port built in a VM (`pkg_add` takes it only
+     under the name the ports tree gave it);
    - `sloth-X.Y.Z-netbsd-11.1-amd64.tgz`: for NetBSD 11.1 amd64, the pkgsrc package built in a
      VM;
    - `SHA256SUMS` of them all.

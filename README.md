@@ -27,7 +27,7 @@ sudo pacman -U sloth-0.0.1-1-x86_64.pkg.tar.zst               # Arch
 tar xzf sloth-0.0.1-linux-x86_64.tar.gz                       # other Linux (glibc, ALSA)
 nix run github:katzenpost/sloth                               # Nix, or: nix profile install github:katzenpost/sloth
 sudo pkg install alsa-lib && sudo pkg add sloth-0.0.1.pkg     # FreeBSD or HardenedBSD 15, amd64
-doas pkg_add -D unsigned ./sloth-0.0.1-openbsd-8.0-amd64.tgz  # OpenBSD 8.0, amd64
+doas pkg_add -D unsigned ./sloth-0.0.1.tgz                     # OpenBSD 8.0, amd64
 pkgin install alsa-lib && pkg_add ./sloth-0.0.1-netbsd-11.1-amd64.tgz  # NetBSD 11.1, amd64, as root
 ```
 
