@@ -219,3 +219,13 @@ pub fn read_dir(path: &Path) -> io::Result<Vec<(String, bool)>> {
     unsafe { libc::closedir(dirp) };
     Ok(out)
 }
+
+/// The directory `path`, made if it is not there, open: for a library that takes a directory
+/// already open and reaches its files through it (pigeonhole_protocols' state).
+pub fn open_dir(path: &Path) -> io::Result<OwnedFd> {
+    create_dir_all(path)?;
+    if !confined() {
+        return Ok(File::open(path)?.into());
+    }
+    Ok(openat(path, libc::O_RDONLY | libc::O_DIRECTORY, 0)?.into())
+}

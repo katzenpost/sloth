@@ -49,7 +49,8 @@ pub fn kept(dir: &Path, key: Option<&Secret>) -> Result<String, String> {
 }
 
 fn open(dir: &Path, key: Option<&Secret>) -> Result<Store, String> {
-    Store::open(dir, Options { no_sync: false, key: key.cloned() }).map_err(|e| format!("Couldn't open your chats: {e}"))
+    let held = crate::keys::state_dir(dir).map_err(|e| format!("Couldn't open your chats: {e}"))?;
+    Store::open_dir(held, Options { no_sync: false, key: key.cloned() }).map_err(|e| format!("Couldn't open your chats: {e}"))
 }
 
 #[cfg(test)]

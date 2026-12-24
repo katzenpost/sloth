@@ -2698,6 +2698,7 @@ dependencies = [
  "reticulum-msgpack",
  "reticulum-packet",
  "reticulum-router",
+ "rustix 1.1.6",
  "serde",
  "serde_cbor",
  "serde_json",

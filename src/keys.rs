@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use argon2::{Algorithm, Argon2, Params, Version};
 use chacha20poly1305::aead::{Aead, KeyInit, Payload};
 use chacha20poly1305::{XChaCha20Poly1305, XNonce};
+use pigeonhole_protocols::protocols::katzenqt1::client::state_dir::StateDir;
 use pigeonhole_protocols::protocols::katzenqt1::client::store::{Options, Store, StoreError};
 use pigeonhole_protocols::secret::Secret;
 use rand::RngCore;
@@ -108,6 +109,52 @@ fn sealed(dir: &Path) -> bool {
 /// Whether there is a state in `dir` yet, sealed or kept: on the first start there is none.
 pub fn exists(dir: &Path) -> bool {
     sealed(dir) || key_file(dir).exists()
+}
+
+/// The state directory `dir`, made if it is not there, open, for pigeonhole_protocols to reach
+/// every file of the state through: in a sandbox that refuses paths too, through the
+/// directories held for it ([`crate::held`]).
+pub fn state_dir(dir: &Path) -> std::io::Result<StateDir> {
+    StateDir::from_fd(crate::held::open_dir(dir)?)
+}
+
+/// [`open`], with the state directory held open as `held`: its files are read through it, so
+/// that it works in a sandbox that refuses paths. `dir` is where it is, for the key file.
+pub async fn open_in(keys: &Keys, dir: &Path, held: &StateDir) -> Result<Option<Secret>, String> {
+    match keys {
+        Keys::Given(k) => {
+            use std::io::Read;
+            let mut head = [0u8; 8];
+            let n = match read_only(held, c"state.sealed") {
+                Ok(f) => f.take(8).read(&mut head).map_err(|e| e.to_string())?,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => 0,
+                Err(e) => return Err(e.to_string()),
+            };
+            check_sealed(&head[..n], "Your chats' state").map(|()| Some(k.clone()))
+        }
+        _ => open(keys, dir).await,
+    }
+}
+
+/// The file `name` in the directory `dir`, open to read only.
+fn read_only(dir: &StateDir, name: &std::ffi::CStr) -> std::io::Result<std::fs::File> {
+    use std::os::fd::{AsFd, AsRawFd, FromRawFd};
+    // SAFETY: a descriptor of the held directory and a NUL-terminated name; the new
+    // descriptor is ours.
+    let fd = unsafe { libc::openat(dir.as_fd().as_raw_fd(), name.as_ptr(), libc::O_RDONLY | libc::O_CLOEXEC) };
+    if fd < 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(unsafe { std::fs::File::from_raw_fd(fd) })
+}
+
+/// [`seal_existing`], with the state directory held open.
+pub fn seal_existing_in(dir: &StateDir, key: &Secret) -> Result<(), String> {
+    match Store::open_dir(dir.clone(), Options { no_sync: false, key: Some(key.clone()) }) {
+        Ok(_) => Ok(()),
+        Err(StoreError::Unsealed) => Store::reseal_dir(dir, key.clone()).map_err(|e| e.to_string()),
+        Err(e) => Err(e.to_string()),
+    }
 }
 
 /// Seal the state in `dir` with `key` if it is not sealed yet, or not all of it: in place, as

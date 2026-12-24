@@ -99,14 +99,62 @@ anything, each limited with `cap_rights_limit` to what it is for. sloth sets up 
 - **Host names**, resolved once at the start: there is no DNS in capability mode. If the
   name will not resolve then, sloth says so and stops; an address that changes later is not
   followed.
+- **The sealed state**: the client opens the state directory once, before the lockdown, and
+  pigeonhole_protocols reaches every file of the state through it (`StateDir`: `openat`,
+  `renameat`, `unlinkat`, `fstatat`, `mkdirat`, `fsync`, `flock` on its descriptor).
 
 Then `cap_enter`.
 
-**Not yet**: pigeonhole_protocols writes the sealed state by path (`sealed_file.rs`,
-`store.rs`). Until it writes through a held directory, which is being changed in
-pigeonhole_protocols, saving the state after the lockdown fails in capability mode. sloth
-runs, but what changes after it starts is not kept, and the sim tests do not run in the
-sandbox on FreeBSD yet.
+### The terminal libraries in capability mode
+
+What capability mode refuses in the terminal libraries, at the versions in `Cargo.lock`, and how
+sloth handles each.
+
+**crossterm 0.29.0**
+
+- `terminal::window_size()` (`src/terminal/sys/unix.rs:70`) opens `/dev/tty` on every call,
+  then falls back to standard output. `terminal::size()` (`:100`) calls it and then runs `tput`
+  (`:274`). Through ratatui's `CrosstermBackend::size()` this happens on every frame. sloth's
+  own backend answers the size from the descriptor it draws on.
+- The event source's SIGWINCH handler (`src/event/source/unix/mio.rs:131`) calls
+  `terminal::size()` on every resize. It fails in capability mode; sloth lets that one error
+  pass, and the next frame takes the new size its own way.
+- `tty_fd()` (`src/terminal/sys/file_descriptor.rs:124`) opens `/dev/tty` only when standard
+  input is not a terminal. It serves raw mode and the event source, which start before the
+  lockdown and then use the descriptor they got.
+- `supports_keyboard_enhancement()` (`src/terminal/sys/unix.rs:233`) writes its query to
+  `/dev/tty`, once, before the lockdown.
+- `cursor::position()` (`src/cursor/sys/unix.rs:17`) asks through standard output. ratatui
+  asks it only for inline viewports, and sloth's is fullscreen.
+- The SIGWINCH pipe is a socket pair made when the event source starts. The rest is reads and
+  writes on descriptors already open, `tcgetattr`/`tcsetattr`, and environment variables.
+
+**ratatui 0.30.2** (ratatui-core 0.1.2, ratatui-widgets 0.3.2, ratatui-crossterm 0.1.2,
+ratatui-macros 0.7.2)
+
+- Nothing of its own. ratatui-crossterm's backend reaches crossterm's `terminal::size()`,
+  `window_size()` (`src/lib.rs:337`, `:342`) and `cursor::position()` (`:302`). The first two
+  are what sloth's backend replaces; the cursor is asked only for inline viewports
+  (ratatui-core `src/terminal/buffers.rs:148`, `inline.rs:396`).
+
+**ratatui-image 12.0.0** (`crossterm` feature, no defaults)
+
+- `Picker::from_query_stdio()` writes its query to standard output and reads the answer from
+  standard input (`src/picker.rs:539`), and inside tmux runs `tmux set -p allow-passthrough on`
+  (`:344`). sloth calls it once, before the lockdown.
+- Kitty pictures can go through a named POSIX shared-memory object (`shm_open`,
+  `src/protocol/kitty.rs:272`, `:304`), which capability mode refuses. That happens only when the
+  picker was asked to probe for it (`QueryStdioOptions::kitty_shared_memory_object`), which
+  sloth does not ask. Its pictures go inline, base64, on the terminal (`transmit_base64`).
+- `QueryStdioOptions::stdio_dev_tty()` (`src/picker/cap_parser.rs:122`) opens `/dev/tty`, but
+  only when a caller asks for it; sloth does not.
+
+**ratatui-textarea 0.9.5**
+
+- Nothing: it turns key events into text in memory, with no files, terminal or sockets.
+
+None of the four needs a change to work in capability mode.
+
 ## NetBSD: none
 
 NetBSD has no interface for a process to confine itself the way seccomp, pledge or Capsicum do.
@@ -119,7 +167,7 @@ sloth on NetBSD has the hardened build and no sandbox.
   the held directories and not elsewhere, `..` kept beneath, no program run, and the connect
   helper reaching an allowed Unix socket and TCP port and refusing others.
 - `tests/sim.rs`, two and three sloths chatting with pictures, files, sound and polls, runs in
-  the sandbox: on Linux in `ci.yml`, and on OpenBSD through the port's `make test`.
+  the sandbox: on Linux in `ci.yml`, and on OpenBSD and FreeBSD through the ports' `make test`.
 - `scripts/smoke.sh` runs the real binary with `--memory` in a pseudo-terminal, twice; each run
   must draw the screen and quit cleanly. Every package job runs it.
 

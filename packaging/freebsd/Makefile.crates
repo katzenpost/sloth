@@ -497,6 +497,6 @@ CARGO_CRATES=	adler2-2.0.1 \
 		rustic_audio@git+https://github.com/katzenpost/rustic_audio?rev=5d0505b02708f63ba24c0d5f00c2b16124249228\#5d0505b02708f63ba24c0d5f00c2b16124249228 \
 		katzenpost_thin_client@git+https://github.com/katzenpost/thin_client?rev=bf75ce90be11b4eff9b34970e2caec348310cd2c\#bf75ce90be11b4eff9b34970e2caec348310cd2c \
 		hpqc@git+https://github.com/katzenpost/hpqc?rev=78696ceb9c7ebdb2b431b9c9a282c0db312518f2\#78696ceb9c7ebdb2b431b9c9a282c0db312518f2 \
-		pigeonhole_protocols@git+https://github.com/katzenpost/pigeonhole_protocols?rev=a015d1ff3dabdc431e608e79f0c10dce4aef2381\#a015d1ff3dabdc431e608e79f0c10dce4aef2381 \
+		pigeonhole_protocols@git+https://github.com/katzenpost/pigeonhole_protocols?rev=c5eef85ccd979c6286e9a803201c27b50ed41fdc\#c5eef85ccd979c6286e9a803201c27b50ed41fdc \
 		cpal@git+https://github.com/RustAudio/cpal?rev=fd3b945bffcaa493fa7cb5ceddf9db1f9330fd30\#fd3b945bffcaa493fa7cb5ceddf9db1f9330fd30 \
 		highctidh@git+https://github.com/katzenpost/highctidh-rs?rev=feae6de91536f345f55afbf33122b6f43b060378\#feae6de91536f345f55afbf33122b6f43b060378

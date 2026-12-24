@@ -999,8 +999,8 @@ SHA256 (katzenpost-thin_client-bf75ce90be11b4eff9b34970e2caec348310cd2c_GH0.tar.
 SIZE (katzenpost-thin_client-bf75ce90be11b4eff9b34970e2caec348310cd2c_GH0.tar.gz) = 255693
 SHA256 (katzenpost-hpqc-78696ceb9c7ebdb2b431b9c9a282c0db312518f2_GH0.tar.gz) = d1b9a85dff337335f7221edd77e7ad2bf0efebc39cb0f15201cea83df5d560a4
 SIZE (katzenpost-hpqc-78696ceb9c7ebdb2b431b9c9a282c0db312518f2_GH0.tar.gz) = 1437670
-SHA256 (katzenpost-pigeonhole_protocols-a015d1ff3dabdc431e608e79f0c10dce4aef2381_GH0.tar.gz) = 6bca1e908bc5d5725d5ab0a55fbd0d090145961a687e5d0abcf12a6a8f138a30
-SIZE (katzenpost-pigeonhole_protocols-a015d1ff3dabdc431e608e79f0c10dce4aef2381_GH0.tar.gz) = 877342
+SHA256 (katzenpost-pigeonhole_protocols-c5eef85ccd979c6286e9a803201c27b50ed41fdc_GH0.tar.gz) = 8fa3f2f0a04c89461b956deaf90a6a2fa0577ac96e1bf2e9c7bb7c5c3d1600a3
+SIZE (katzenpost-pigeonhole_protocols-c5eef85ccd979c6286e9a803201c27b50ed41fdc_GH0.tar.gz) = 894442
 SHA256 (RustAudio-cpal-fd3b945bffcaa493fa7cb5ceddf9db1f9330fd30_GH0.tar.gz) = 021dde5a68788f8ff2a6fc40594b4f1d11f164645f382a11a520ccb8162b888e
 SIZE (RustAudio-cpal-fd3b945bffcaa493fa7cb5ceddf9db1f9330fd30_GH0.tar.gz) = 180966
 SHA256 (katzenpost-highctidh-rs-feae6de91536f345f55afbf33122b6f43b060378_GH0.tar.gz) = 465469fcd3a5fbfd91bfff7f0169ae2e42374a998622e7bda43b972bdfe7db59

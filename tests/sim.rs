@@ -27,20 +27,18 @@ struct Sloth {
     wait: Duration,
 }
 
-/// These tests run in sloth's sandbox, as sloth does once it is up (on Linux and OpenBSD; see
-/// src/sandbox.rs): entered by the first sloth made, for the whole process. It leaves them the
-/// temporary directory their sloths keep their state in, this tree's test data, and the live
-/// tests' daemon or replica.
-fn sandboxed() {
-    // FreeBSD's sandbox waits for pigeonhole_protocols to write the state through a held
-    // directory: its state is written by path yet, which capability mode refuses.
-    if cfg!(target_os = "freebsd") {
-        return;
-    }
-    static ONCE: std::sync::Once = std::sync::Once::new();
-    ONCE.call_once(|| {
+/// These tests run in sloth's sandbox, as sloth does once it is up (see src/sandbox.rs): entered
+/// by the first test to want a directory, for the whole process. It leaves them one temporary
+/// directory, made before it, that each test makes its own beneath (a sandbox that refuses
+/// paths, such as FreeBSD's capability mode, would let no test make one later), this tree's test
+/// data, and the live tests' daemon or replica (not on FreeBSD, whose live tests would need the
+/// connect helper).
+fn root() -> &'static Path {
+    static ROOT: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+    ROOT.get_or_init(|| {
+        let root = tempfile::tempdir().unwrap().keep();
         let mut p = sloth::sandbox::Policy {
-            write: vec![std::env::temp_dir()],
+            write: vec![root.clone()],
             read: vec![env!("CARGO_MANIFEST_DIR").into()],
             ..Default::default()
         };
@@ -51,12 +49,29 @@ fn sandboxed() {
         }
         p.inet |= std::env::var_os("SLOTH_LIVE_REPLICA").is_some();
         sloth::sandbox::enter(&p).expect("the sandbox");
-    });
+        root
+    })
+}
+
+/// A directory of its own for a test, under [`root`].
+struct Base(std::path::PathBuf);
+
+impl Base {
+    fn new() -> Base {
+        static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let p = root().join(N.fetch_add(1, std::sync::atomic::Ordering::Relaxed).to_string());
+        sloth::held::create_dir_all(&p).unwrap();
+        Base(p)
+    }
+
+    fn path(&self) -> &Path {
+        &self.0
+    }
 }
 
 impl Sloth {
     fn new(source: Source, wait: Duration, dir: &Path, name: &str, key: u8) -> Sloth {
-        sandboxed();
+        root();
         let (tx, rx) = mpsc::unbounded_channel();
         let tell = tx.clone();
         let cmd = backend::spawn(
@@ -123,7 +138,10 @@ fn until(a: &mut Sloth, b: &mut Sloth, what: &str, mut ok: impl FnMut(&mut Sloth
             eprintln!("{what}: {:.1} s", started.elapsed().as_secs_f64());
             return;
         }
-        assert!(Instant::now() < deadline, "waited {:?} for {what}", a.wait);
+        if Instant::now() >= deadline {
+            let (wait, sa, sb) = (a.wait, a.screen(), b.screen());
+            panic!("waited {wait:?} for {what}\n--- a:\n{sa}\n--- b:\n{sb}");
+        }
         std::thread::sleep(Duration::from_millis(20));
     }
 }
@@ -232,7 +250,7 @@ fn mesh_two_sloths_chat_by_voucher_with_pictures_files_and_sound() {
 }
 
 fn chat(source: impl Fn() -> Source, wait: Duration) {
-    let base = tempfile::tempdir().unwrap();
+    let base = Base::new();
     let mut alice = Sloth::new(source(), wait, &base.path().join("alice"), "alice", 1);
     let mut bob = Sloth::new(source(), wait, &base.path().join("bob"), "bob", 2);
 
@@ -276,7 +294,9 @@ fn chat(source: impl Fn() -> Source, wait: Duration) {
     let files = base.path().join("to-send");
     sloth::held::create_dir_all(&files).unwrap();
     let img = image::RgbImage::from_fn(64, 48, |x, y| image::Rgb([(x * 4) as u8, (y * 5) as u8, 128]));
-    img.save(files.join("photo.png")).unwrap();
+    let mut png = std::io::Cursor::new(Vec::new());
+    img.write_to(&mut png, image::ImageFormat::Png).unwrap();
+    put(&files.join("photo.png"), png.get_ref());
     alice.ctrl('f');
     // The prompt starts at ~/; the path in its place.
     if let Some(Overlay::Prompt(p)) = &mut alice.app.overlay {
@@ -308,7 +328,7 @@ fn chat(source: impl Fn() -> Source, wait: Duration) {
     alice.key(KeyCode::Up, KeyModifiers::NONE); // the newest line: the file
     alice.typed("s");
     let saved = alice.app.files_dir.join("received").join("notes.pdf");
-    until(&mut alice, &mut bob, "alice to save the file", |_, _| saved.exists());
+    until(&mut alice, &mut bob, "alice to save the file", |_, _| sloth::held::is_file(&saved));
     assert_eq!(sloth::held::read(&saved).unwrap(), b"%PDF-1.7\nsome notes");
 
     // A sound clip: alice sends a voice clip as push to talk would (Ogg Opus); bob sees its length.
@@ -411,7 +431,7 @@ fn polls(alice: &mut Sloth, bob: &mut Sloth) {
 fn a_late_member_asks_for_a_poll() {
     let w = World::default();
     let wait = Duration::from_secs(120);
-    let base = tempfile::tempdir().unwrap();
+    let base = Base::new();
     let mut alice = Sloth::new(Source::Memory(w.clone()), wait, &base.path().join("alice"), "alice", 1);
     let mut bob = Sloth::new(Source::Memory(w.clone()), wait, &base.path().join("bob"), "bob", 2);
     let mut carol = Sloth::new(Source::Memory(w.clone()), wait, &base.path().join("carol"), "carol", 3);
@@ -464,7 +484,7 @@ fn a_name_given_on_the_first_start_is_sent() {
 fn named_join(restart: bool) {
     let w = World::default();
     let wait = Duration::from_secs(120);
-    let base = tempfile::tempdir().unwrap();
+    let base = Base::new();
     let state = base.path().join("bob").join("state");
     let key = Secret::new(&[2; 32]);
     // As main does: the name given (asked for, or --name) on the first start, none after.
@@ -497,7 +517,8 @@ fn named_join(restart: bool) {
 fn closed(dir: &Path, key: &Secret) {
     use pigeonhole_protocols::protocols::katzenqt1::client::store::{Options, Store};
     let started = Instant::now();
-    while Store::open(dir, Options { no_sync: false, key: Some(key.clone()) }).is_err() {
+    let held = sloth::keys::state_dir(dir).unwrap();
+    while Store::open_dir(held.clone(), Options { no_sync: false, key: Some(key.clone()) }).is_err() {
         assert!(started.elapsed() < Duration::from_secs(30), "the state was not closed");
         std::thread::sleep(Duration::from_millis(20));
     }
