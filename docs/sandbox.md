@@ -23,6 +23,15 @@ breaking them:
 - the speaker and microphone, opened when a voucher or clip is played or heard;
 - kpclientd or the replica again, after either goes away.
 
+## Symlinks in sloth's own directories
+
+On every system, sandbox or not, sloth holds its own directories open (the state, its cache,
+the files directory with `received/`). It reaches what is in them through those descriptors,
+one path component at a time, each opened with `O_NOFOLLOW` (`src/held.rs`). A symlink
+anywhere in such a path is refused rather than followed or written through, so nothing put in
+sloth's directories can point it elsewhere; sloth itself makes no symlinks. Files picked to send
+from the home directory are the user's own choice, and a symlink to one is followed.
+
 ## Linux: seccomp
 
 A seccomp filter, built with [seccompiler](https://github.com/rust-vmm/seccompiler) and applied

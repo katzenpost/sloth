@@ -52,7 +52,22 @@ pub const AVAILABLE: bool = cfg!(any(
 
 /// Lock the process down to `p`, for every thread it has and will have. It cannot be undone.
 pub fn enter(p: &Policy) -> Result<(), String> {
-    imp::enter(p)
+    // sloth's own directories and the home directory, held open on every system: so that no
+    // symlink in sloth's own is followed (see [`crate::held`]), and for FreeBSD's capability mode.
+    let mut own = Vec::new();
+    for d in &p.write {
+        own.push(crate::held::hold(d, true).map_err(|e| format!("{}: {e}", d.display()))?);
+    }
+    let mut read = Vec::new();
+    for d in &p.read {
+        match crate::held::hold(d, false) {
+            Ok(fd) => read.push(fd),
+            // A directory that is not there has nothing to read.
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(format!("{}: {e}", d.display())),
+        }
+    }
+    imp::enter(p, &own, &read)
 }
 
 #[cfg(all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64")))]
@@ -216,7 +231,7 @@ mod imp {
         SeccompRule::new(conds).map_err(|e| e.to_string())
     }
 
-    pub fn enter(p: &Policy) -> Result<(), String> {
+    pub fn enter(p: &Policy, _own: &[i32], _read: &[i32]) -> Result<(), String> {
         let mut rules: BTreeMap<i64, Vec<SeccompRule>> = BTreeMap::new();
         for &n in ALWAYS.iter().chain(ALWAYS_X86_64) {
             rules.insert(n, Vec::new());
@@ -273,7 +288,7 @@ mod imp {
         Err(format!("unveil {}: {e}", path.display()))
     }
 
-    pub fn enter(p: &Policy) -> Result<(), String> {
+    pub fn enter(p: &Policy, _own: &[i32], _read: &[i32]) -> Result<(), String> {
         for d in &p.write {
             // Made now: unveil reaches into a directory only if it is there.
             std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
@@ -377,18 +392,12 @@ mod imp {
         Ok(())
     }
 
-    pub fn enter(p: &Policy) -> Result<(), String> {
-        for d in &p.write {
-            let fd = crate::held::hold(d, true).map_err(|e| format!("{}: {e}", d.display()))?;
+    pub fn enter(p: &Policy, own: &[i32], read: &[i32]) -> Result<(), String> {
+        for &fd in own {
             limit(fd, DIR_RW)?;
         }
-        for d in &p.read {
-            match crate::held::hold(d, false) {
-                Ok(fd) => limit(fd, DIR_R)?,
-                // A directory that is not there has nothing to read.
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-                Err(e) => return Err(format!("{}: {e}", d.display())),
-            }
+        for &fd in read {
+            limit(fd, DIR_R)?;
         }
         for fd in cpal::hold_devices().into_iter().flatten() {
             limit(fd, SOUND)?;
@@ -419,7 +428,7 @@ mod imp {
 mod imp {
     use super::Policy;
 
-    pub fn enter(_: &Policy) -> Result<(), String> {
+    pub fn enter(_: &Policy, _own: &[i32], _read: &[i32]) -> Result<(), String> {
         Ok(())
     }
 }

@@ -25,7 +25,22 @@ fn the_sandbox_refuses_what_sloth_does_not_need() {
         (sock, tcp, other, (u, t, o))
     };
 
+    // Symlinks in sloth's own directory, to a file and a directory outside it, and to nothing.
+    std::fs::create_dir_all(&state).unwrap();
+    std::fs::write(dir.path().join("secret"), b"not sloth's").unwrap();
+    std::os::unix::fs::symlink(dir.path().join("secret"), state.join("link")).unwrap();
+    std::os::unix::fs::symlink(dir.path(), state.join("linkdir")).unwrap();
+    std::os::unix::fs::symlink(dir.path().join("planted"), state.join("dangling")).unwrap();
+
     sloth::sandbox::enter(&policy).expect("the sandbox");
+
+    // No symlink in sloth's own directories is followed, nor written through.
+    assert!(held::read(&state.join("link")).is_err(), "a symlink was followed");
+    assert!(!held::is_file(&state.join("link")), "a symlink was taken for a file");
+    assert!(held::read(&state.join("linkdir/secret")).is_err(), "a symlinked directory was followed");
+    assert!(held::create_new(&state.join("dangling")).is_err(), "a file was made through a symlink");
+    assert!(!dir.path().join("planted").exists() || cfg!(target_os = "freebsd"), "a file was made through a symlink");
+    assert!(held::create_dir_all(&state.join("linkdir/sub")).is_err(), "a directory was made through a symlink");
 
     // What it leaves: files in its directories, threads, Unix socket pairs.
     held::create_dir_all(&state.join("sub")).unwrap();
@@ -35,8 +50,10 @@ fn the_sandbox_refuses_what_sloth_does_not_need() {
     }
     assert_eq!(held::read(&state.join("sub/a")).unwrap(), b"kept");
     assert!(held::create_new(&state.join("sub/a")).is_err(), "a file was written over");
-    let names = held::read_dir(&state).unwrap();
-    assert_eq!(names, vec![("sub".to_string(), true)]);
+    let mut names = held::read_dir(&state).unwrap();
+    names.sort();
+    let want = [("dangling", false), ("link", false), ("linkdir", false), ("sub", true)];
+    assert_eq!(names, want.map(|(n, d)| (n.to_string(), d)).to_vec(), "symlinks are not directories");
     std::thread::spawn(|| 1 + 1).join().unwrap();
     let (a, _b) = std::os::unix::net::UnixStream::pair().unwrap();
     drop(a);
