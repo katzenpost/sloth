@@ -168,10 +168,8 @@ jobs:
             sloth --help >/dev/null && sloth --list-themes
 
   # The package in packaging/netbsd, in a NetBSD 11.1 VM: built, installed and run, not published.
-  # Not required to pass: sloth is not known to build on NetBSD.
   netbsd:
     runs-on: ubuntu-24.04
-    continue-on-error: true
     steps:
       - name: Checkout
         run: |

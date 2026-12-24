@@ -4,7 +4,7 @@ A private group chat for the terminal.
 
 [![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue)](LICENSE)
 ![Version 0.0.1](https://img.shields.io/badge/version-0.0.1-orange)
-![Platforms: FreeBSD, Linux, OpenBSD](https://img.shields.io/badge/platforms-FreeBSD%20%7C%20Linux%20%7C%20OpenBSD-lightgrey)
+![Platforms: FreeBSD, Linux, NetBSD, OpenBSD](https://img.shields.io/badge/platforms-FreeBSD%20%7C%20Linux%20%7C%20NetBSD%20%7C%20OpenBSD-lightgrey)
 ![Rust 1.89+](https://img.shields.io/badge/rust-1.89%2B-informational)
 
 ![sloth: groups on the left, a conversation with a picture, a voice clip, a file and a poll](docs/screenshot.png)
@@ -203,8 +203,10 @@ Also:
 Early: version 0.0.1. See [CHANGELOG.md](CHANGELOG.md) for what each release has.
 
 - **FreeBSD**: built and tested; sound through OSS.
-- **Linux**: should build; untested.
-- **OpenBSD**: should build, without Reticulum; untested.
+- **Linux**: built and tested in CI (Ubuntu 24.04), and packaged for Debian 13, Arch and Nix;
+  not used in practice yet.
+- **OpenBSD**: builds from its port in CI, without Reticulum; otherwise untested.
+- **NetBSD**: builds from its pkgsrc package in CI; otherwise untested.
 
 ## License and links
 

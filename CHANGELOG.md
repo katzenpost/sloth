@@ -29,7 +29,9 @@ hushphone and katzenqt.
   (Argon2id, XChaCha20-Poly1305); `--passphrase-file` reads it from a file.
 - **Wire versions**: writes and mints katzenqt1 wire version 4 by default, 3 or 5 with
   `--wire-version`.
-- **Platforms**: built and tested on FreeBSD (sound through OSS); Linux and OpenBSD should build
-  but are untested. Rust 1.89 or later.
+- **Platforms**: built and tested on FreeBSD (sound through OSS); built in CI on Linux, OpenBSD
+  (without Reticulum) and NetBSD, otherwise untested. Rust 1.89 or later.
+- **Packages**: a Linux x86_64 binary, a Debian 13 `.deb`, an Arch package and a FreeBSD 15
+  package with each release; a Nix flake; source ports for OpenBSD and NetBSD.
 
 Not safe to rely on where your safety depends on it.

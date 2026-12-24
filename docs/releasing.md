@@ -60,7 +60,8 @@ Tag only after step 2: the workflow publishes nothing if a version above does no
   runs on FreeBSD and HardenedBSD 15.
 - OpenBSD and NetBSD get source ports only, `packaging/openbsd` and `packaging/netbsd`:
   CI builds, installs and runs each in a VM, and the release publishes nothing for them.
-  The NetBSD job is allowed to fail: sloth is not known to build on NetBSD.
+  sloth builds on both: with Reticulum on NetBSD, and without it on OpenBSD, where `Cargo.toml`
+  leaves it out.
 - The builds are not checked to be reproducible byte for byte.
 - Every git dependency is pinned to a commit, in `Cargo.toml` and `Cargo.lock`, and `cpal-bsd`
   is a path dependency in this tree, so a tag always builds the same sources. Keep it so: give a
