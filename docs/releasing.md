@@ -40,3 +40,6 @@ not name the tag's version.
 `.github/workflows/ci.yml` runs `cargo build --locked` and `cargo test --locked` on
 `ubuntu-24.04` for every pull request and every push to main. The tests that need a live mixnet
 or hushphone are `#[ignore]`d and do not run there.
+
+This repository's git objects are SHA-256, which `actions/checkout` cannot fetch, so both
+workflows check out with a plain `git fetch` of `$GITHUB_REF` instead.

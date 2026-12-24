@@ -15,7 +15,14 @@ jobs:
   version:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      # This repository's objects are SHA-256, which actions/checkout cannot fetch.
+      - name: Checkout
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          git fetch -q --depth=1 origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+          git log -1 --format='%H %s'
       - name: Cargo.toml and CHANGELOG.md name the tag's version
         run: |
           v=${GITHUB_REF_NAME#v}
@@ -30,7 +37,14 @@ jobs:
     needs: test
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      # This repository's objects are SHA-256, which actions/checkout cannot fetch.
+      - name: Checkout
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          git fetch -q --depth=1 origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+          git log -1 --format='%H %s'
       - run: sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config
       - run: rustup update --no-self-update stable && rustup default stable
       - run: cargo build --release --locked
