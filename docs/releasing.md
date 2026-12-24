@@ -110,6 +110,10 @@ unless:
 - it calls the stack protector;
 - highctidh's build script output under BUILD_DIR shows cc read every one of those CFLAGS.
 
+OpenBSD's sloth has no C built through cc: highctidh comes with the Reticulum, which OpenBSD's
+leaves out. So its job passes `-n`, and only the binary's PIE, RELRO, BIND_NOW and stack are
+checked there.
+
 Every CI package job runs it, and the Nix build runs its `-b` half in `postBuild`. If you
 change how a package builds, keep that check passing.
 

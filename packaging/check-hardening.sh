@@ -1,11 +1,14 @@
 #!/bin/sh
 # Fails unless a sloth build is hardened. Every package job in .github/workflows runs it.
 #
-#   check-hardening.sh [-b BUILD_DIR] [BINARY]
+#   check-hardening.sh [-n] [-b BUILD_DIR] [BINARY]
 #
 # BINARY: an ELF executable that must be PIE (ET_DYN with an interpreter), have GNU_RELRO and
 # BIND_NOW (full RELRO), a GNU_STACK that is not executable, and C compiled with a stack
 # protector (it calls __stack_chk_fail, or __stack_smash_handler on OpenBSD).
+#
+# -n: the build has no C compiled through the cc crate (OpenBSD's, without highctidh, which
+# comes with the Reticulum): the stack protector is not looked for in BINARY.
 #
 # -b BUILD_DIR: a directory holding cargo's target directory; the hardening CFLAGS from
 # .cargo/config.toml must appear in what the cc crate read for highctidh, in its build script's
@@ -20,10 +23,12 @@ fail() {
 }
 
 build=
-while getopts b: opt; do
+no_c=
+while getopts nb: opt; do
 	case $opt in
 	b) build=$OPTARG ;;
-	*) fail "usage: check-hardening.sh [-b BUILD_DIR] [BINARY]" ;;
+	n) no_c=1 ;;
+	*) fail "usage: check-hardening.sh [-n] [-b BUILD_DIR] [BINARY]" ;;
 	esac
 done
 shift $((OPTIND - 1))
@@ -67,9 +72,14 @@ if [ $# -gt 0 ]; then
 	case $stack in
 	*RWE*) fail "$bin has an executable stack: $stack" ;;
 	esac
-	echo "$s" | grep -Eq '__stack_chk_fail|__stack_smash_handler' ||
-		fail "$bin's C code has no stack protector"
-	echo "check-hardening: $bin: PIE, GNU_RELRO and BIND_NOW, non-executable GNU_STACK, stack protector"
+	if [ -n "$no_c" ]; then
+		c="no C built through cc"
+	else
+		echo "$s" | grep -Eq '__stack_chk_fail|__stack_smash_handler' ||
+			fail "$bin's C code has no stack protector"
+		c="stack protector"
+	fi
+	echo "check-hardening: $bin: PIE, GNU_RELRO and BIND_NOW, non-executable GNU_STACK, $c"
 	echo "$l" | grep -E 'GNU_RELRO|GNU_STACK' | sed 's/^/  /'
 	echo "$d" | grep -E 'FLAGS' | sed 's/^/  /'
 fi
