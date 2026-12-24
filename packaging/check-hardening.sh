@@ -1,0 +1,62 @@
+#!/bin/sh
+# Fails unless a sloth build is hardened. Every package job in .github/workflows runs it.
+#
+#   check-hardening.sh [-b BUILD_DIR] [BINARY]
+#
+# BINARY: an ELF executable that must be PIE (ET_DYN with an interpreter), have GNU_RELRO and
+# BIND_NOW (full RELRO), a GNU_STACK that is not executable, and C compiled with a stack
+# protector (it calls __stack_chk_fail, or __stack_smash_handler on OpenBSD).
+#
+# -b BUILD_DIR: a directory holding cargo's target directory; the hardening CFLAGS from
+# .cargo/config.toml must appear in what the cc crate read for highctidh, in its build script's
+# output, so a packager's environment did not lose them.
+#
+# Needs only sh, find, grep and readelf (GNU's or elftoolchain's).
+set -eu
+
+fail() {
+	echo "check-hardening: FAIL: $*" >&2
+	exit 1
+}
+
+build=
+while getopts b: opt; do
+	case $opt in
+	b) build=$OPTARG ;;
+	*) fail "usage: check-hardening.sh [-b BUILD_DIR] [BINARY]" ;;
+	esac
+done
+shift $((OPTIND - 1))
+
+if [ -n "$build" ]; then
+	out=$(find "$build" -path '*/build/highctidh-*/output' | head -n 1)
+	[ -n "$out" ] || fail "no highctidh build script output under $build"
+	for flag in -fstack-protector-strong -D_FORTIFY_SOURCE=2 -fPIE -fstack-clash-protection; do
+		grep -Eq "^(HOST_|TARGET_)CFLAGS = Some\(.*$flag" "$out" ||
+			fail "$flag did not reach highctidh's C build ($out)"
+	done
+	echo "check-hardening: highctidh's cc read:"
+	grep -E '^[A-Z_]*C(PP)?FLAGS[A-Za-z0-9_-]* = Some' "$out" | sort -u | sed 's/^/  /'
+fi
+
+if [ $# -gt 0 ]; then
+	bin=$1
+	[ -f "$bin" ] || fail "$bin: no such file"
+	h=$(readelf -h "$bin")
+	l=$(readelf -lW "$bin")
+	d=$(readelf -dW "$bin")
+	s=$(readelf -sW "$bin")
+	echo "$h" | grep -Eq 'Type:[[:space:]]+DYN' || fail "$bin is not ET_DYN, so not PIE"
+	echo "$l" | grep -q 'INTERP' || fail "$bin has no interpreter: a shared library, not a PIE"
+	echo "$l" | grep -q 'GNU_RELRO' || fail "$bin has no GNU_RELRO segment"
+	echo "$d" | grep -Eq 'BIND_NOW|FLAGS_1.*NOW' || fail "$bin is not linked with BIND_NOW"
+	stack=$(echo "$l" | grep 'GNU_STACK') || fail "$bin has no GNU_STACK segment"
+	case $stack in
+	*RWE*) fail "$bin has an executable stack: $stack" ;;
+	esac
+	echo "$s" | grep -Eq '__stack_chk_fail|__stack_smash_handler' ||
+		fail "$bin's C code has no stack protector"
+	echo "check-hardening: $bin: PIE, GNU_RELRO and BIND_NOW, non-executable GNU_STACK, stack protector"
+	echo "$l" | grep -E 'GNU_RELRO|GNU_STACK' | sed 's/^/  /'
+	echo "$d" | grep -E 'FLAGS' | sed 's/^/  /'
+fi

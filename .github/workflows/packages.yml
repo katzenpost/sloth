@@ -41,6 +41,7 @@ jobs:
           dpkg-deb --info dist/*.deb && dpkg-deb --contents dist/*.deb
           apt-get install -y ./dist/sloth_*.deb
           sloth --help >/dev/null && sloth --list-themes
+          sh packaging/check-hardening.sh -b target /usr/bin/sloth
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: deb
@@ -75,6 +76,7 @@ jobs:
         run: |
           pacman -U --noconfirm dist/sloth-*.pkg.tar.zst
           sloth --help >/dev/null && sloth --list-themes
+          sh packaging/check-hardening.sh -b packaging/arch/src /usr/bin/sloth
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: arch
@@ -123,6 +125,7 @@ jobs:
             pkg add $top/dist/sloth-$v.pkg
             sloth --help >/dev/null && sloth --list-themes
             pkg info -l sloth
+            sh $top/packaging/check-hardening.sh -b $(make -V WRKDIR) /usr/local/bin/sloth
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: freebsd
@@ -176,6 +179,7 @@ jobs:
             pkg_add -D unsigned $top/dist/sloth-$v-openbsd-*.tgz
             sloth --help >/dev/null && sloth --list-themes
             pkg_info -L sloth
+            sh $top/packaging/check-hardening.sh -b $(make show=WRKDIR) /usr/local/bin/sloth
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: openbsd
@@ -233,6 +237,7 @@ jobs:
             pkg_add $top/dist/sloth-$v-netbsd-*.tgz
             sloth --help >/dev/null && sloth --list-themes
             pkg_info -L sloth
+            sh $top/packaging/check-hardening.sh -b $(make show-var VARNAME=WRKDIR) /usr/pkg/bin/sloth
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: netbsd
@@ -252,4 +257,6 @@ jobs:
       # path:, not the git checkout: Nix's git fetcher does not read SHA-256 repositories.
       - run: nix build -L path:.
       - run: ./result/bin/sloth --help >/dev/null && ./result/bin/sloth --list-themes
+      # The flake's postBuild has checked highctidh's CFLAGS inside the build.
+      - run: sh packaging/check-hardening.sh "$(readlink -f result)/bin/sloth"
       - run: nix flake check path:.

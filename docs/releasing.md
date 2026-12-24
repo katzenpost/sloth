@@ -83,6 +83,34 @@ Tag only after step 2: the workflow publishes nothing if a version above does no
   OpenBSD and NetBSD ports and the Nix flake on the same events, installs each and runs
   `sloth --help` and `sloth --list-themes` from it. The packages are not tested beyond that;
   the tests run in `ci.yml`.
+- Every one of those builds, and the release's Linux binary, then runs
+  `packaging/check-hardening.sh` on the binary it installed (see below).
+
+## Hardening
+
+Every build of sloth, the release binary and each package, is hardened the same way:
+
+- **Rust**: `build.rs` links the binary with `-z relro -z now -z noexecstack` on Linux and the
+  BSDs: full RELRO with BIND_NOW, and a non-executable stack. PIE is rustc's default there.
+- **C** (highctidh, through the `cc` crate): `.cargo/config.toml` sets `HOST_CFLAGS` and
+  `TARGET_CFLAGS` to `-fstack-protector-strong -D_FORTIFY_SOURCE=2 -fPIE
+  -fstack-clash-protection`. OpenBSD's libc ignores `_FORTIFY_SOURCE`.
+
+Neither is in `RUSTFLAGS`, `CFLAGS` or `build.rustflags`, on purpose. Debian's `rules`, makepkg
+and the FreeBSD, OpenBSD and NetBSD frameworks set `RUSTFLAGS`, which replaces any
+`build.rustflags`, and `CFLAGS`, which would hide an `[env] CFLAGS`. A build script's link
+arguments survive any `RUSTFLAGS`, and cc adds `HOST_CFLAGS` to `CFLAGS` rather than replacing
+it. No packager sets `HOST_CFLAGS`.
+
+`packaging/check-hardening.sh -b BUILD_DIR BINARY` checks this rather than assuming it. It fails
+unless:
+- the binary is ET_DYN with an interpreter (PIE), with GNU_RELRO and BIND_NOW;
+- its GNU_STACK is not executable;
+- it calls the stack protector;
+- highctidh's build script output under BUILD_DIR shows cc read every one of those CFLAGS.
+
+Every CI package job runs it, and the Nix build runs its `-b` half in `postBuild`. If you
+change how a package builds, keep that check passing.
 
 This repository's git objects are SHA-256, which `actions/checkout` cannot fetch, so the
 workflows check out with a plain `git fetch` of `$GITHUB_REF` instead. For the same reason CI

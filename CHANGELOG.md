@@ -31,6 +31,9 @@ hushphone and katzenqt.
   `--wire-version`.
 - **Platforms**: built and tested on FreeBSD (sound through OSS); built in CI on Linux, OpenBSD
   (without Reticulum) and NetBSD, otherwise untested. Rust 1.89 or later.
+- **Hardened builds**: every binary and package is PIE, with full RELRO (BIND_NOW), a
+  non-executable stack, and its C (highctidh) built with `-fstack-protector-strong`,
+  `-D_FORTIFY_SOURCE=2` and `-fstack-clash-protection`, checked in CI.
 - **Packages**: a Linux x86_64 binary, a Debian 13 `.deb`, an Arch package and FreeBSD 15,
   OpenBSD 8.0 and NetBSD 11.1 amd64 packages with each release; a Nix flake; the FreeBSD and
   OpenBSD ports and the NetBSD pkgsrc package to build yourself.

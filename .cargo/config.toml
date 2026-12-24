@@ -1,0 +1,8 @@
+# Hardening for the C that the cc crate compiles into sloth (highctidh's CTIDH). cc adds
+# HOST_CFLAGS (TARGET_CFLAGS when cross-compiling) to CFLAGS and CFLAGS_<target> rather than
+# replacing them, so a packager's own CFLAGS stay; and [env] sets these only where the
+# environment has not, which no packager does. packaging/check-hardening.sh -b checks that they
+# reached highctidh's build. The Rust side is in build.rs.
+[env]
+HOST_CFLAGS = "-fstack-protector-strong -D_FORTIFY_SOURCE=2 -fPIE -fstack-clash-protection"
+TARGET_CFLAGS = "-fstack-protector-strong -D_FORTIFY_SOURCE=2 -fPIE -fstack-clash-protection"

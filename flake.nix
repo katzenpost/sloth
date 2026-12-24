@@ -17,7 +17,7 @@
           src = pkgs.lib.fileset.toSource {
             root = ./.;
             fileset = pkgs.lib.fileset.unions [
-              ./Cargo.toml ./Cargo.lock ./src ./cpal-bsd ./themes ./tests
+              ./Cargo.toml ./Cargo.lock ./build.rs ./.cargo ./src ./cpal-bsd ./themes ./tests
             ];
           };
           cargoLock = {
@@ -27,6 +27,9 @@
           };
           nativeBuildInputs = [ pkgs.pkg-config ];
           buildInputs = [ pkgs.alsa-lib ];
+          # The hardening CFLAGS in .cargo/config.toml must have reached highctidh's C build;
+          # CI checks the binary itself with check-hardening.sh.
+          postBuild = "sh ${./packaging/check-hardening.sh} -b target";
           # CI runs the tests (.github/workflows/ci.yml).
           doCheck = false;
           meta = {
