@@ -17,15 +17,17 @@ sloth does not use semantic versioning. Every release bumps only the last number
    - `pkgver=X.Y.Z` and `pkgrel=1` in `packaging/arch/PKGBUILD`, with `sha256sums=('SKIP')`
      (the tag's tarball does not exist yet);
    - `DISTVERSION=	X.Y.Z` in `packaging/freebsd/Makefile`, and its crates and `distinfo`
-     (below).
+     (below);
+   - `V =	X.Y.Z` in `packaging/openbsd/Makefile` and `DISTNAME=	sloth-X.Y.Z` in
+     `packaging/netbsd/Makefile`, then `packaging/update-ports.sh` (below).
 
    The Nix flake takes its version from `Cargo.toml`.
 2. Open a pull request "Release X.Y.Z" and merge it.
 3. On main: `git tag -a vX.Y.Z -m vX.Y.Z && git push origin vX.Y.Z`
 4. The tag runs `.github/workflows/release.yml`. It checks that `Cargo.toml`, `CHANGELOG.md`,
-   `debian/changelog`, the PKGBUILD and the FreeBSD port all name the tag's version, runs the
-   tests and the package builds, and publishes a GitHub release with the changelog entry as
-   its notes and:
+   `debian/changelog`, the PKGBUILD and the FreeBSD, OpenBSD and NetBSD ports all name the
+   tag's version, runs the tests and the package builds, and publishes a GitHub release with
+   the changelog entry as its notes and:
    - `sloth-X.Y.Z-linux-x86_64.tar.gz`: the binary, built on `ubuntu-24.04`;
    - `sloth-X.Y.Z.tar.gz`: the source, `git archive` of the tag;
    - `sloth_X.Y.Z-1_amd64.deb`: for Debian 13 (trixie), built in a `debian:trixie` container;
@@ -39,7 +41,9 @@ sloth does not use semantic versioning. Every release bumps only the last number
    - the PKGBUILD's `sha256sums`:
      `curl -sL https://github.com/katzenpost/sloth/archive/refs/tags/vX.Y.Z.tar.gz | sha256sum`;
    - the port's `distinfo`: `make makesum` in `packaging/freebsd`, which fetches the
-     release's `sloth-X.Y.Z.tar.gz`.
+     release's `sloth-X.Y.Z.tar.gz`;
+   - the OpenBSD and NetBSD `distinfo`: `packaging/update-ports.sh`, with the cached
+     pre-tag `sloth-X.Y.Z.tar.gz` removed from its cache first.
 
 Tag only after step 2: the workflow publishes nothing if a version above does not name the tag's.
 
@@ -53,9 +57,10 @@ Tag only after step 2: the workflow publishes nothing if a version above does no
   says `aarch64`, for building on Arch Linux ARM.
 - Nix needs no release asset: `nix run github:katzenpost/sloth/vX.Y.Z` builds the tag.
 - The FreeBSD package is built on FreeBSD 15.2 amd64 against that quarter's packages; it
-  runs on FreeBSD and HardenedBSD 15. There are no OpenBSD binaries: GitHub has no runners
-  for it, and no VM job builds one. Build it from the source tarball,
-  `cargo build --release --locked`.
+  runs on FreeBSD and HardenedBSD 15.
+- OpenBSD and NetBSD get source ports only, `packaging/openbsd` and `packaging/netbsd`:
+  CI builds, installs and runs each in a VM, and the release publishes nothing for them.
+  The NetBSD job is allowed to fail: sloth is not known to build on NetBSD.
 - The builds are not checked to be reproducible byte for byte.
 - Every git dependency is pinned to a commit, in `Cargo.toml` and `Cargo.lock`, and `cpal-bsd`
   is a path dependency in this tree, so a tag always builds the same sources. Keep it so: give a
@@ -68,10 +73,10 @@ Tag only after step 2: the workflow publishes nothing if a version above does no
 - `.github/workflows/ci.yml` runs `cargo build --locked` and `cargo test --locked` on
   `ubuntu-24.04` for every pull request and every push to main. The tests that need a live
   mixnet or hushphone are `#[ignore]`d and do not run there.
-- `.github/workflows/packages.yml` builds the `.deb`, the Arch package, the FreeBSD package
-  and the Nix flake on the same events, installs each and runs `sloth --help` and
-  `sloth --list-themes` from it. The packages are not tested beyond that; the tests run in
-  `ci.yml`.
+- `.github/workflows/packages.yml` builds the `.deb`, the Arch package, the FreeBSD,
+  OpenBSD and NetBSD ports and the Nix flake on the same events, installs each and runs
+  `sloth --help` and `sloth --list-themes` from it. The packages are not tested beyond that;
+  the tests run in `ci.yml`.
 
 This repository's git objects are SHA-256, which `actions/checkout` cannot fetch, so the
 workflows check out with a plain `git fetch` of `$GITHUB_REF` instead. For the same reason CI
@@ -108,3 +113,41 @@ Two more things in the Makefile keep the port building the same sloth as `cargo 
 - It gives the extracted RustAudio cpal the version `0.17.3+upstream`. `cpal-bsd` is cpal
   0.17.3 wrapping RustAudio's cpal 0.17.3 from git; once `USES=cargo` turns that git source
   into a path, cargo cannot tell the two apart.
+
+## The OpenBSD and NetBSD ports
+
+`packaging/openbsd` is an OpenBSD port (`MODULES=devel/cargo`) and `packaging/netbsd` a pkgsrc
+package (`lang/rust/cargo.mk`), both kept here and building the release's source tarball.
+Neither framework fetches git dependencies, so `packaging/update-ports.sh` writes, from
+`Cargo.lock`:
+
+- `openbsd/crates.inc` (what `make modcargo-gen-crates` prints) and `netbsd/cargo-depends.mk`
+  (what `make print-cargo-depends` prints, less its git crates), the crates.io crates;
+- `openbsd/git.inc` and the end of `netbsd/cargo-depends.mk`: an archive of each git source;
+- `files/git-patches.toml` in each: a `[patch]` for every git crate, pointing at its directory
+  in the extracted archive, which the Makefiles append to `Cargo.toml`;
+- both `distinfo` files.
+
+Run it whenever `Cargo.lock` changes, and at each release:
+
+```sh
+packaging/update-ports.sh            # caches what it fetches in ~/.cache/sloth-ports
+```
+
+It needs only `curl`, `openssl` and `tar`, so it runs on any system, not only on OpenBSD or
+NetBSD. Before the tag exists it uses `git archive HEAD` as the source tarball; after the
+release, remove `sloth-X.Y.Z.tar.gz` from the cache and run it again to pin the real one. The
+Makefiles give RustAudio's cpal the version `0.17.3+upstream`, as the FreeBSD port does; if
+`Cargo.lock` moves cpal to another rev, set `CPAL_COMMIT` in both.
+
+To build and install them:
+
+```sh
+# OpenBSD, with the ports tree in /usr/ports
+cp -R packaging/openbsd /usr/ports/mystuff/net/sloth
+cd /usr/ports/mystuff/net/sloth && make install
+
+# NetBSD, with pkgsrc in /usr/pkgsrc
+cp -R packaging/netbsd /usr/pkgsrc/chat/sloth
+cd /usr/pkgsrc/chat/sloth && make install
+```

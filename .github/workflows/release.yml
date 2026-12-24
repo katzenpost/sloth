@@ -1,10 +1,11 @@
 name: Release
 
 # A tag vX.Y.Z checks that Cargo.toml, CHANGELOG.md, debian/changelog, the PKGBUILD and the
-# FreeBSD port all name X.Y.Z, runs CI and the package builds, builds the Linux x86_64 release
-# binary, and publishes it, a source tarball of the tag, the Debian 13 .deb, the Arch package,
-# the FreeBSD 15 package and SHA256SUMS as a GitHub release whose notes are CHANGELOG.md's
-# entry for X.Y.Z. See docs/releasing.md.
+# FreeBSD, OpenBSD and NetBSD ports all name X.Y.Z, runs CI and the package builds, builds the
+# Linux x86_64 release binary, and publishes it, a source tarball of the tag, the Debian 13 .deb,
+# the Arch package, the FreeBSD 15 package and SHA256SUMS as a GitHub release whose notes are
+# CHANGELOG.md's entry for X.Y.Z. The OpenBSD and NetBSD ports are source only: nothing of
+# theirs is published. See docs/releasing.md.
 
 on:
   push:
@@ -34,6 +35,8 @@ jobs:
           head -1 debian/changelog | grep -qF "sloth ($v-" || fail "debian/changelog's top entry is not sloth ($v-N)"
           grep -qx "pkgver=$v" packaging/arch/PKGBUILD || fail "packaging/arch/PKGBUILD does not say pkgver=$v"
           grep -qE "^DISTVERSION=[[:space:]]+$v\$" packaging/freebsd/Makefile || fail "packaging/freebsd/Makefile does not say DISTVERSION= $v"
+          grep -qE "^V =[[:space:]]+$v\$" packaging/openbsd/Makefile || fail "packaging/openbsd/Makefile does not say V = $v"
+          grep -qE "^DISTNAME=[[:space:]]+sloth-$v\$" packaging/netbsd/Makefile || fail "packaging/netbsd/Makefile does not say DISTNAME= sloth-$v"
 
   test:
     needs: version

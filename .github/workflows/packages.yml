@@ -1,7 +1,8 @@
 name: Packages
 
-# Builds the Debian 13 .deb, the Arch package, the FreeBSD package and the Nix flake, installs
-# and runs each. A release (release.yml) calls this and publishes all but the Nix build.
+# Builds the Debian 13 .deb, the Arch package, the FreeBSD, OpenBSD and NetBSD ports and the Nix
+# flake, installs and runs each. A release (release.yml) calls this and publishes the .deb, the
+# Arch package and the FreeBSD package; OpenBSD and NetBSD are source ports only.
 
 on:
   push:
@@ -100,6 +101,7 @@ jobs:
       - uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915 # v1.6.1
         with:
           release: "15.2"
+          mem: 8192
           usesh: true
           copyback: true
           prepare: |
@@ -124,6 +126,87 @@ jobs:
         with:
           name: freebsd
           path: dist/*.pkg
+
+  # The port in packaging/openbsd, in an OpenBSD 8.0 VM: built, installed and run, not published.
+  # Its distinfo names the release tarball, so this builds that from the checkout as above.
+  openbsd:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          git fetch -q --depth=1 origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+          git log -1 --format='%H %s'
+      - name: Source tarball
+        run: |
+          v=$(sed -n 's/^V =[[:space:]]*//p' packaging/openbsd/Makefile)
+          f=sloth-$v.tar.gz
+          mkdir distfiles
+          git archive --format=tar.gz --prefix=sloth-$v/ -o distfiles/$f HEAD
+          sed -i -e "s|^SHA256 ($f) = .*|SHA256 ($f) = $(openssl dgst -sha256 -binary distfiles/$f | openssl base64)|" \
+            -e "s|^SIZE ($f) = .*|SIZE ($f) = $(stat -c %s distfiles/$f)|" packaging/openbsd/distinfo
+      - uses: vmactions/openbsd-vm@f1ca8bc8ecc5b6ef7218e5b914836e067e1546d3 # v1.4.9
+        with:
+          release: "8.0"
+          mem: 8192
+          usesh: true
+          prepare: |
+            pkg_add -I rust cargo-generate-vendor
+            ftp -o - https://cdn.openbsd.org/pub/OpenBSD/$(uname -r)/ports.tar.gz | tar -xzf - -C /usr
+          run: |
+            set -e
+            mkdir -p /usr/ports/mystuff/net /usr/ports/distfiles
+            cp -R packaging/openbsd /usr/ports/mystuff/net/sloth
+            cp distfiles/sloth-*.tar.gz /usr/ports/distfiles/
+            cd /usr/ports/mystuff/net/sloth
+            make build
+            make port-lib-depends-check
+            make install
+            sloth --help >/dev/null && sloth --list-themes
+
+  # The package in packaging/netbsd, in a NetBSD 11.1 VM: built, installed and run, not published.
+  # Not required to pass: sloth is not known to build on NetBSD.
+  netbsd:
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    steps:
+      - name: Checkout
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          git fetch -q --depth=1 origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+          git log -1 --format='%H %s'
+      - name: Source tarball
+        run: |
+          v=$(sed -n 's/^DISTNAME=[[:space:]]*sloth-//p' packaging/netbsd/Makefile)
+          f=sloth-$v.tar.gz
+          mkdir distfiles
+          git archive --format=tar.gz --prefix=sloth-$v/ -o distfiles/$f HEAD
+          sed -i -e "s|^BLAKE2s ($f) = .*|BLAKE2s ($f) = $(openssl dgst -blake2s256 -r distfiles/$f | cut -d' ' -f1)|" \
+            -e "s|^SHA512 ($f) = .*|SHA512 ($f) = $(openssl dgst -sha512 -r distfiles/$f | cut -d' ' -f1)|" \
+            -e "s|^Size ($f) = .*|Size ($f) = $(stat -c %s distfiles/$f) bytes|" packaging/netbsd/distinfo
+      - uses: vmactions/netbsd-vm@5957cf330aef2e6ddc63c604364c99ce2e02b91d # v1.5.3
+        with:
+          release: "11.1"
+          mem: 8192
+          usesh: true
+          prepare: |
+            export PATH=$PATH:/usr/pkg/bin:/usr/pkg/sbin
+            command -v pkgin || PKG_PATH=https://cdn.NetBSD.org/pub/pkgsrc/packages/NetBSD/$(uname -p)/$(uname -r)/All pkg_add pkgin
+            pkgin -y install rust pkgconf alsa-lib
+            ftp -o - https://cdn.netbsd.org/pub/pkgsrc/stable/pkgsrc.tar.gz | tar -xzf - -C /usr
+          run: |
+            set -e
+            export PATH=$PATH:/usr/pkg/bin:/usr/pkg/sbin
+            mkdir -p /usr/pkgsrc/chat/sloth /usr/pkgsrc/distfiles
+            cp -R packaging/netbsd/. /usr/pkgsrc/chat/sloth/
+            cp distfiles/sloth-*.tar.gz /usr/pkgsrc/distfiles/
+            cd /usr/pkgsrc/chat/sloth
+            make install
+            sloth --help >/dev/null && sloth --list-themes
 
   nix:
     runs-on: ubuntu-24.04

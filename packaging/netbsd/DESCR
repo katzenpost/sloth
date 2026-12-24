@@ -1,0 +1,8 @@
+sloth is a private group chat for the terminal. Messages travel over the
+Katzenpost mixnet, through a running Katzenpost client daemon (kpclientd), or
+over a Reticulum mesh to a Pigeonhole replica. Groups are Pigeonhole's
+katzenqt1 groups, the same ones hushphone and katzenqt use.
+
+It sends text, files, pictures, voice clips and polls, shows pictures inline in
+terminals with the kitty graphics protocol, and keeps its chats on disk
+encrypted under a key wrapped by a passphrase.
