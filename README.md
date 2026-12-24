@@ -3,7 +3,7 @@
 A private group chat for the terminal.
 
 [![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue)](LICENSE)
-![Version 0.1.0](https://img.shields.io/badge/version-0.1.0-orange)
+![Version 0.0.1](https://img.shields.io/badge/version-0.0.1-orange)
 ![Platforms: FreeBSD, Linux, OpenBSD](https://img.shields.io/badge/platforms-FreeBSD%20%7C%20Linux%20%7C%20OpenBSD-lightgrey)
 ![Rust 1.89+](https://img.shields.io/badge/rust-1.89%2B-informational)
 
@@ -148,7 +148,7 @@ in [hushphone](https://github.com/katzenpost/hushphone) and katzenqt. See
   message you send, so staying quiet reveals nothing, even whether you are online.
 - **Anyone you add** reads everything said in the group. Names are chosen by each member, not
   verified.
-- sloth is version 0.1.0. Do not rely on it where your safety depends on it.
+- sloth is version 0.0.1. Do not rely on it where your safety depends on it.
 
 ## Building from source
 
@@ -183,7 +183,7 @@ Also:
 
 ## Status
 
-Early: version 0.1.0.
+Early: version 0.0.1. See [CHANGELOG.md](CHANGELOG.md) for what each release has.
 
 - **FreeBSD**: built and tested; sound through OSS.
 - **Linux**: should build; untested.
