@@ -13,7 +13,8 @@ dir=${2:-$(mktemp -d)}
 mkdir -p "$dir"
 printf 'smoke test passphrase\n' >"$dir/pass"
 cat >"$dir/run.sh" <<EOF
-stty rows 40 cols 120
+echo started >"$dir/started"
+stty rows 40 columns 120
 TERM=xterm-256color "$sloth" --memory --name smoke --data "$dir/data" --files "$dir/files" \\
 	--passphrase-file "$dir/pass"
 echo \$? >"$dir/rc"
@@ -24,11 +25,15 @@ fail() {
 	for f in "$dir/screen" "$dir/data/cache/sloth.log"; do
 		[ -f "$f" ] && { echo "--- $f" >&2; tail -c 4000 "$f" | tr -d '\033' >&2; echo >&2; }
 	done
+	ls -la "$dir" >&2
+	# A sandbox that kills (OpenBSD's pledge) says so in the kernel's messages, and leaves a core.
+	dmesg 2>/dev/null | tail -n 8 >&2 || true
+	ls -la ./*.core "$dir"/*.core 2>/dev/null >&2 || true
 	exit 1
 }
 
 for start in first second; do
-	rm -f "$dir/rc" "$dir/screen"
+	rm -f "$dir/rc" "$dir/screen" "$dir/started"
 	# Ctrl+Q once the screen is up, and again until sloth has gone: sent sooner, before the
 	# terminal is raw, the terminal takes it for XON.
 	(
