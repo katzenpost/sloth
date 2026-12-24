@@ -32,7 +32,8 @@ sudo pkg install alsa-lib && sudo pkg add sloth-0.0.1.pkg     # FreeBSD or Harde
 You can also build the packages yourself: `makepkg -si` in `packaging/arch/` on Arch, or
 `make install` in `packaging/freebsd/` on FreeBSD. Nix users get a development shell with
 `nix develop`. OpenBSD and NetBSD have source ports, `packaging/openbsd/` and
-`packaging/netbsd/`: copy one into your ports tree or pkgsrc and `make install` there (see
+`packaging/netbsd/`: copy one into your ports tree or pkgsrc and `make install` there (on NetBSD,
+add `ACCEPTABLE_LICENSES+= gnu-agpl-v3` to `/etc/mk.conf` first; see
 [docs/releasing.md](docs/releasing.md)).
 
 Or build it (Rust 1.89 or later; on Linux also the ALSA headers, e.g. `libasound2-dev`):

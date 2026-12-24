@@ -29,7 +29,13 @@ DISTFILES=	${DEFAULT_DISTFILES}
 # would be the same package to cargo; cpal-bsd asks for no version.
 CPAL_COMMIT=	fd3b945bffcaa493fa7cb5ceddf9db1f9330fd30
 
+# files/Cargo.lock is sloth's with every git package a path package, as the patches make them
+# (update-ports.sh writes it too): with sloth's own, cargo would want every git source again.
+CARGO_ARGS=		build --release --locked ${DEFAULT_CARGO_ARGS}
+CARGO_INSTALL_ARGS=	install --locked --path . --root ${DESTDIR}${PREFIX} ${DEFAULT_CARGO_ARGS}
+
 pre-configure:
+	${CP} ${FILESDIR}/Cargo.lock ${WRKSRC}/Cargo.lock
 	${SED} -e 's,@WRKDIR@,${WRKDIR},g' ${FILESDIR}/git-patches.toml >>${WRKSRC}/Cargo.toml
 	${SED} -e '1,/^version = /s/^version = "0.17.3"$$/version = "0.17.3+upstream"/' \
 		${WRKDIR}/cpal-${CPAL_COMMIT}/Cargo.toml >${WRKDIR}/cpal-Cargo.toml

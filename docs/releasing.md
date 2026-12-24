@@ -105,7 +105,8 @@ patches the crates in, the same way `USES=cargo` does for git sources on GitHub.
 `Cargo.lock` moves the Reticulum to another rev, set `RETICULUM_COMMIT` to it, and when it gains
 or loses a crate, update `RETICULUM_CRATES`.
 
-Two more things in the Makefile keep the port building the same sloth as `cargo build`:
+Three more things in the Makefile keep the port building the same sloth as `cargo build`,
+offline:
 
 - It removes `interop/` after extracting: `interop/hushphone/Cargo.toml` has its own
   `[patch.crates-io] cpal`, which `USES=cargo` would otherwise apply to sloth too, replacing
@@ -113,6 +114,11 @@ Two more things in the Makefile keep the port building the same sloth as `cargo 
 - It gives the extracted RustAudio cpal the version `0.17.3+upstream`. `cpal-bsd` is cpal
   0.17.3 wrapping RustAudio's cpal 0.17.3 from git; once `USES=cargo` turns that git source
   into a path, cargo cannot tell the two apart.
+- It builds with `files/Cargo.lock`, which `packaging/update-ports.sh` writes (run it too when
+  `Cargo.lock` changes): sloth's `Cargo.lock` with every git package made a path package, as
+  the patches make them. With sloth's own, cargo fetches every git source from the network,
+  patched or not, and so does a full `cargo update`; `CARGO_UPDATE_ARGS=--workspace` keeps
+  `USES=cargo`'s from updating anything.
 
 ## The OpenBSD and NetBSD ports
 
@@ -126,6 +132,7 @@ Neither framework fetches git dependencies, so `packaging/update-ports.sh` write
 - `openbsd/git.inc` and the end of `netbsd/cargo-depends.mk`: an archive of each git source;
 - `files/git-patches.toml` in each: a `[patch]` for every git crate, pointing at its directory
   in the extracted archive, which the Makefiles append to `Cargo.toml`;
+- `files/Cargo.lock` in each, and in `packaging/freebsd`: see above;
 - both `distinfo` files.
 
 Run it whenever `Cargo.lock` changes, and at each release:
@@ -149,5 +156,6 @@ cd /usr/ports/mystuff/net/sloth && make install
 
 # NetBSD, with pkgsrc in /usr/pkgsrc
 cp -R packaging/netbsd /usr/pkgsrc/chat/sloth
+echo "ACCEPTABLE_LICENSES+= gnu-agpl-v3" >> /etc/mk.conf   # pkgsrc does not accept the AGPL by default
 cd /usr/pkgsrc/chat/sloth && make install
 ```

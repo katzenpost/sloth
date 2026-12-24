@@ -11,6 +11,9 @@ MAINTAINER=	ports@FreeBSD.org
 COMMENT=	Private group chat for the terminal, over the Katzenpost mixnet
 WWW=		https://github.com/katzenpost/sloth
 
+# Its origin as if it were in the ports tree, not this directory's name.
+PKGORIGIN=	net-im/sloth
+
 LICENSE=	AGPLv3
 LICENSE_FILE=	${WRKSRC}/LICENSE
 
@@ -39,8 +42,15 @@ pre-patch:
 	@${REINPLACE_CMD} -e '1,/^version = /s/^version = "0.17.3"$$/version = "0.17.3+upstream"/' \
 		${WRKDIR}/cpal-${CPAL_COMMIT}/Cargo.toml
 
+# files/Cargo.lock is sloth's with every git package a path package, as these patches make
+# them (packaging/update-ports.sh writes it). With sloth's own, cargo would fetch every git
+# source from the network even though each is patched; and a full cargo update, which
+# do-configure would run, does that whatever the lock says. --workspace updates nothing.
+CARGO_UPDATE_ARGS=	--workspace
+
 # In Cargo.toml, not .cargo/config.toml: do-configure rewrites that and runs cargo update at once.
 post-patch:
+	@${CP} ${FILESDIR}/Cargo.lock ${WRKSRC}/Cargo.lock
 	@${PRINTF} "\n[patch.'https://git.emcomm.cc/berlinmesh/reticulum']\n" >> ${WRKSRC}/Cargo.toml
 .for c in ${RETICULUM_CRATES}
 	@${TEST} -f ${WRKDIR}/reticulum/crates/reticulum-${c}/Cargo.toml || \

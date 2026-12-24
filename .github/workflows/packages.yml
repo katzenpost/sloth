@@ -117,6 +117,7 @@ jobs:
             f=sloth-$v.tar.gz
             sed -i '' -e "s|^SHA256 ($f) = .*|SHA256 ($f) = $(sha256 -q $top/distfiles/$f)|" \
               -e "s|^SIZE ($f) = .*|SIZE ($f) = $(stat -f %z $top/distfiles/$f)|" distinfo
+            mkdir -p $top/pkg/All
             make BATCH=yes DISTDIR=$top/distfiles PACKAGES=$top/pkg package
             mkdir -p $top/dist && cp $top/pkg/All/sloth-$v.pkg $top/dist/
             pkg add $top/dist/sloth-$v.pkg
@@ -197,6 +198,8 @@ jobs:
             export PATH=$PATH:/usr/pkg/bin:/usr/pkg/sbin
             command -v pkgin || PKG_PATH=https://cdn.NetBSD.org/pub/pkgsrc/packages/NetBSD/$(uname -p)/$(uname -r)/All pkg_add pkgin
             pkgin -y install rust pkgconf alsa-lib
+            # pkgsrc builds nothing under the AGPL unless told it may.
+            echo "ACCEPTABLE_LICENSES+= gnu-agpl-v3" >> /etc/mk.conf
             ftp -o - https://cdn.netbsd.org/pub/pkgsrc/stable/pkgsrc.tar.gz | tar -xzf - -C /usr
           run: |
             set -e

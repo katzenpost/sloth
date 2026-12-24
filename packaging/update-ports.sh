@@ -13,11 +13,18 @@
 #   packaging/netbsd/cargo-depends.mk    CARGO_CRATE_DEPENDS (crates.io only) and the git sources
 #   packaging/netbsd/files/git-patches.toml
 #   packaging/netbsd/distinfo
+#   packaging/{freebsd,openbsd,netbsd}/files/Cargo.lock
 #
 # git-patches.toml is the [patch.'<git url>'] for every crate from git, pointing at its directory
 # in the extracted archive (@WRKDIR@ is replaced at build time): neither OpenBSD's devel/cargo
-# nor pkgsrc's cargo.mk fetches git dependencies. The FreeBSD port has its own tools: see
-# docs/releasing.md.
+# nor pkgsrc's cargo.mk fetches git dependencies. The FreeBSD port has its own tools for its
+# crate list: see docs/releasing.md.
+#
+# files/Cargo.lock is Cargo.lock as cargo writes it once those patches are in: the git packages
+# are path packages. With it, cargo resolves offline and --locked; with sloth's own Cargo.lock it
+# would fetch every git source again, patched or not. RustAudio's cpal, which cpal-bsd wraps and
+# has cpal-bsd's name and version, gets the version 0.17.3+upstream there, as the ports' Makefiles
+# give it, so that cargo can tell the two path packages apart.
 set -eu
 
 top=$(cd "$(dirname "$0")/.." && pwd)
@@ -95,6 +102,47 @@ patches() {
 		done
 	done
 }
+
+# The ports' Cargo.lock.
+ports_lock() {
+	awk '
+	BEGIN { RS = ""; ORS = "\n\n" }
+	FNR == NR {
+		if ($0 !~ /^\[\[package\]\]/) next
+		n = v = s = ""
+		m = split($0, l, "\n")
+		for (i = 1; i <= m; i++) {
+			if (l[i] ~ /^name = /)    { n = l[i]; sub(/^name = "/, "", n); sub(/"$/, "", n) }
+			if (l[i] ~ /^version = /) { v = l[i]; sub(/^version = "/, "", v); sub(/"$/, "", v) }
+			if (l[i] ~ /^source = /)  { s = l[i] }
+		}
+		if (s == "") path[n " " v] = 1
+		next
+	}
+	{
+		out = ""; n = v = ""; isgit = 0
+		m = split($0, l, "\n")
+		for (i = 1; i <= m; i++) {
+			if (l[i] ~ /^name = /)    { n = l[i]; sub(/^name = "/, "", n); sub(/"$/, "", n) }
+			if (l[i] ~ /^version = /) { v = l[i]; sub(/^version = "/, "", v); sub(/"$/, "", v) }
+			if (l[i] ~ /^source = "git\+/) { isgit = 1; continue }
+			out = out (out == "" ? "" : "\n") l[i]
+		}
+		if (isgit && path[n " " v]) sub("\nversion = \"" v "\"", "\nversion = \"" v "+upstream\"", out)
+		# References "name ver (git+url)" become "name ver", or "name ver+upstream".
+		while (match(out, / \(git\+[^)]*\)"/)) {
+			pre = substr(out, 1, RSTART - 1); post = substr(out, RSTART + RLENGTH)
+			q = pre; sub(/.*"/, "", q)
+			if (path[q]) pre = pre "+upstream"
+			out = pre "\"" post
+		}
+		print out
+	}' "$lock" "$lock" | awk 'NF { for (; b > 0; b--) print ""; print; next } { b++ }'
+}
+for p in freebsd openbsd netbsd; do
+	mkdir -p "$top/packaging/$p/files"
+	ports_lock >"$top/packaging/$p/files/Cargo.lock"
+done
 
 b64() { openssl dgst -sha256 -binary "$1" | openssl base64; }
 size() { wc -c <"$1" | tr -d ' '; }

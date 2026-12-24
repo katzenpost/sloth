@@ -27,7 +27,13 @@ CONFIGURE_STYLE =	cargo
 # would be the same package to cargo; cpal-bsd asks for no version.
 CPAL_COMMIT =		fd3b945bffcaa493fa7cb5ceddf9db1f9330fd30
 
+# files/Cargo.lock is sloth's with every git package a path package, as the patches make them
+# (update-ports.sh writes it too): with sloth's own, cargo would want every git source again.
+MODCARGO_BUILD_ARGS +=	--locked
+MODCARGO_INSTALL_ARGS +=	--locked
+
 pre-configure:
+	cp ${FILESDIR}/Cargo.lock ${WRKSRC}/Cargo.lock
 	sed -e 's,@WRKDIR@,${WRKDIR},g' ${FILESDIR}/git-patches.toml >>${WRKSRC}/Cargo.toml
 	sed -i -e '1,/^version = /s/^version = "0.17.3"$$/version = "0.17.3+upstream"/' \
 		${WRKDIR}/cpal-${CPAL_COMMIT}/Cargo.toml
