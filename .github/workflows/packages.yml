@@ -197,7 +197,7 @@ jobs:
           prepare: |
             export PATH=$PATH:/usr/pkg/bin:/usr/pkg/sbin
             command -v pkgin || PKG_PATH=https://cdn.NetBSD.org/pub/pkgsrc/packages/NetBSD/$(uname -p)/$(uname -r)/All pkg_add pkgin
-            pkgin -y install rust pkgconf alsa-lib
+            pkgin -y install rust pkgconf alsa-lib digest
             # pkgsrc builds nothing under the AGPL unless told it may.
             echo "ACCEPTABLE_LICENSES+= gnu-agpl-v3" >> /etc/mk.conf
             ftp -o - https://cdn.netbsd.org/pub/pkgsrc/stable/pkgsrc.tar.gz | tar -xzf - -C /usr

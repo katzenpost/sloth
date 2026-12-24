@@ -1,6 +1,6 @@
 # Not in the ports tree: kept in sloth's repository, packaging/openbsd/.
 
-COMMENT =		private group chat for the terminal, over the Katzenpost mixnet
+COMMENT =		private terminal group chat over the Katzenpost mixnet
 
 V =			0.0.1
 DISTNAME =		sloth-${V}
