@@ -33,8 +33,8 @@ if [ -n "$build" ]; then
 	# way (build/highctidh-HASH/output, and in newer releases a directory per package).
 	marker='^cargo:rerun-if-env-changed=HIGHCTIDH_LIB_DIR'
 	out=$(find "$build" -type f -name output -exec grep -l "$marker" {} + 2>/dev/null | head -n 1)
-	# Any small file saying it, whatever its name.
-	[ -n "$out" ] || out=$(find "$build" -type f -size -256k -exec grep -l "$marker" {} + 2>/dev/null | head -n 1)
+	# Any small file saying it, whatever its name (sizes in 512-byte blocks: POSIX find).
+	[ -n "$out" ] || out=$(find "$build" -type f -size -513 -exec grep -l "$marker" {} + 2>/dev/null | head -n 1)
 	if [ -z "$out" ]; then
 		echo "check-hardening: what $build holds of highctidh:" >&2
 		find "$build" -path '*highctidh*' 2>/dev/null | head -n 40 >&2

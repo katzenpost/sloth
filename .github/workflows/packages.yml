@@ -100,6 +100,8 @@ jobs:
   # puts its checksum in distinfo's place; every crate's checksum is still checked.
   freebsd:
     runs-on: ubuntu-24.04
+    # A hang (an interactive prompt, a test that waits) fails the job rather than running on.
+    timeout-minutes: 90
     steps:
       - name: Checkout
         run: |
@@ -141,7 +143,7 @@ jobs:
             sh $top/packaging/check-hardening.sh -b $(make -V WRKDIR) /usr/local/bin/sloth
             sh $top/scripts/smoke.sh /usr/local/bin/sloth /tmp/smoke
             # The tests, the sandbox test in capability mode among them, as the port builds them.
-            make test
+            make BATCH=yes DISTDIR=$top/distfiles PACKAGES=$top/pkg test
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: freebsd
@@ -153,6 +155,8 @@ jobs:
   # its WANTLIB versions tie it to.
   openbsd:
     runs-on: ubuntu-24.04
+    # A hang (an interactive prompt, a test that waits) fails the job rather than running on.
+    timeout-minutes: 90
     steps:
       - name: Checkout
         run: |
@@ -210,6 +214,8 @@ jobs:
   # 11.1 amd64 and installed again from that name.
   netbsd:
     runs-on: ubuntu-24.04
+    # A hang (an interactive prompt, a test that waits) fails the job rather than running on.
+    timeout-minutes: 90
     steps:
       - name: Checkout
         run: |
