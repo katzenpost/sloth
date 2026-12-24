@@ -1,7 +1,7 @@
 name: Packages
 
-# Builds the Debian 13 .deb, the Arch package and the Nix flake, installs the first two and runs
-# them. A release (release.yml) calls this and publishes the .deb and the Arch package.
+# Builds the Debian 13 .deb, the Arch package, the FreeBSD package and the Nix flake, installs
+# and runs each. A release (release.yml) calls this and publishes all but the Nix build.
 
 on:
   push:
@@ -78,6 +78,52 @@ jobs:
         with:
           name: arch
           path: dist/*.pkg.tar.zst
+
+  # The port in packaging/freebsd, in a FreeBSD 15.2 VM. Its distinfo names the release tarball,
+  # which exists only once the tag does, so this builds the same tarball from the checkout and
+  # puts its checksum in distinfo's place; every crate's checksum is still checked.
+  freebsd:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          git fetch -q --depth=1 origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+          git log -1 --format='%H %s'
+      - name: Source tarball
+        run: |
+          v=$(sed -n 's/^DISTVERSION=[[:space:]]*//p' packaging/freebsd/Makefile)
+          mkdir distfiles
+          git archive --format=tar.gz --prefix=sloth-$v/ -o distfiles/sloth-$v.tar.gz HEAD
+      - uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915 # v1.6.1
+        with:
+          release: "15.2"
+          usesh: true
+          copyback: true
+          prepare: |
+            pkg install -y git rust pkgconf alsa-lib
+            # The quarterly branch, as FreeBSD's packages are.
+            q=$(date -u +%Y)Q$(( ($(date -u +%m | sed 's/^0//') + 2) / 3 ))
+            git clone -q --depth 1 -b $q https://git.FreeBSD.org/ports.git /usr/ports
+          run: |
+            set -e
+            top=$PWD
+            cd packaging/freebsd
+            v=$(make -V DISTVERSION)
+            f=sloth-$v.tar.gz
+            sed -i '' -e "s|^SHA256 ($f) = .*|SHA256 ($f) = $(sha256 -q $top/distfiles/$f)|" \
+              -e "s|^SIZE ($f) = .*|SIZE ($f) = $(stat -f %z $top/distfiles/$f)|" distinfo
+            make BATCH=yes DISTDIR=$top/distfiles PACKAGES=$top/pkg package
+            mkdir -p $top/dist && cp $top/pkg/All/sloth-$v.pkg $top/dist/
+            pkg add $top/dist/sloth-$v.pkg
+            sloth --help >/dev/null && sloth --list-themes
+            pkg info -l sloth
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: freebsd
+          path: dist/*.pkg
 
   nix:
     runs-on: ubuntu-24.04

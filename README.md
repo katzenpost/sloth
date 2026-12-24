@@ -19,7 +19,21 @@ accepts.
 
 ## Quick start
 
-Build it (Rust 1.89 or later; on Linux also the ALSA headers, e.g. `libasound2-dev`):
+Install a release from [Releases](https://github.com/katzenpost/sloth/releases):
+
+```bash
+sudo apt install ./sloth_0.0.1-1_amd64.deb                    # Debian 13 (trixie)
+sudo pacman -U sloth-0.0.1-1-x86_64.pkg.tar.zst               # Arch
+tar xzf sloth-0.0.1-linux-x86_64.tar.gz                       # other Linux (glibc, ALSA)
+nix run github:katzenpost/sloth                               # Nix, or: nix profile install github:katzenpost/sloth
+sudo pkg install alsa-lib && sudo pkg add sloth-0.0.1.pkg     # FreeBSD or HardenedBSD 15, amd64
+```
+
+You can also build the packages yourself: `makepkg -si` in `packaging/arch/` on Arch, or
+`make install` in `packaging/freebsd/` on FreeBSD. Nix users get a development shell with
+`nix develop`.
+
+Or build it (Rust 1.89 or later; on Linux also the ALSA headers, e.g. `libasound2-dev`):
 
 ```bash
 git clone https://github.com/katzenpost/sloth
