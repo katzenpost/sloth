@@ -289,9 +289,9 @@ mod imp {
     }
 
     pub fn enter(p: &Policy, _own: &[i32], _read: &[i32]) -> Result<(), String> {
+        // Each was made by [`super::enter`] before any unveil: once one path is unveiled, every
+        // other is hidden, and could no longer be made.
         for d in &p.write {
-            // Made now: unveil reaches into a directory only if it is there.
-            std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
             unveil(d, "rwc")?;
         }
         for r in &p.read {
