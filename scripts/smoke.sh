@@ -16,13 +16,13 @@ cat >"$dir/run.sh" <<EOF
 echo started >"$dir/started"
 stty rows 40 columns 120
 TERM=xterm-256color "$sloth" --memory --name smoke --data "$dir/data" --files "$dir/files" \\
-	--passphrase-file "$dir/pass"
+	--passphrase-file "$dir/pass" 2>"$dir/stderr"
 echo \$? >"$dir/rc"
 EOF
 
 fail() {
 	echo "smoke: FAIL: $*" >&2
-	for f in "$dir/screen" "$dir/data/cache/sloth.log"; do
+	for f in "$dir/screen" "$dir/stderr" "$dir/data/cache/sloth.log"; do
 		[ -f "$f" ] && { echo "--- $f" >&2; tail -c 4000 "$f" | tr -d '\033' >&2; echo >&2; }
 	done
 	ls -la "$dir" >&2
@@ -39,12 +39,13 @@ tmux_run() {
 	$t kill-server 2>/dev/null || true
 	$t new-session -d -s smoke -x 120 -y 40 "sh $dir/run.sh; sleep 5"
 	i=0
-	until { $t capture-pane -p -t smoke >"$dir/screen" 2>/dev/null; grep -q 'No groups yet' "$dir/screen"; } ||
+	until { $t capture-pane -p -t smoke >"$dir/pane" 2>/dev/null && mv "$dir/pane" "$dir/screen"
+		grep -q 'No groups yet' "$dir/screen" 2>/dev/null; } ||
 		[ $i -ge 50 ]; do
 		sleep 1
 		i=$((i + 1))
 	done
-	cp "$dir/screen" "$dir/drawn"
+	cp "$dir/screen" "$dir/drawn" 2>/dev/null || : >"$dir/drawn"
 	while [ ! -f "$dir/rc" ] && [ $i -lt 58 ]; do
 		$t send-keys -t smoke C-q 2>/dev/null || true
 		sleep 3
