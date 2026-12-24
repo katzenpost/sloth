@@ -32,8 +32,39 @@ fail() {
 	exit 1
 }
 
+# OpenBSD: in a detached tmux session (tmux is in its base system). OpenBSD's script(1) ends
+# the session within a second of sloth starting, its shell and all, so it cannot be used there.
+tmux_run() {
+	t="tmux -L sloth-smoke"
+	$t kill-server 2>/dev/null || true
+	$t new-session -d -s smoke -x 120 -y 40 "sh $dir/run.sh; sleep 5"
+	i=0
+	until { $t capture-pane -p -t smoke >"$dir/screen" 2>/dev/null; grep -q 'No groups yet' "$dir/screen"; } ||
+		[ $i -ge 50 ]; do
+		sleep 1
+		i=$((i + 1))
+	done
+	cp "$dir/screen" "$dir/drawn"
+	while [ ! -f "$dir/rc" ] && [ $i -lt 58 ]; do
+		$t send-keys -t smoke C-q 2>/dev/null || true
+		sleep 3
+		i=$((i + 3))
+	done
+	mv "$dir/drawn" "$dir/screen"
+	$t kill-server 2>/dev/null || true
+}
+
 for start in first second; do
 	rm -f "$dir/rc" "$dir/screen" "$dir/started"
+	if [ "$(uname)" = OpenBSD ]; then
+		tmux_run
+		[ -f "$dir/rc" ] || fail "$start start: sloth did not exit within 60 s"
+		rc=$(cat "$dir/rc")
+		[ "$rc" = 0 ] || fail "$start start: sloth exited $rc"
+		grep -q 'No groups yet' "$dir/screen" || fail "$start start: sloth did not draw its screen"
+		echo "smoke: $start start: drew the screen and quit with 0"
+		continue
+	fi
 	# Ctrl+Q once the screen is up, and again until sloth has gone: sent sooner, before the
 	# terminal is raw, the terminal takes it for XON.
 	(
