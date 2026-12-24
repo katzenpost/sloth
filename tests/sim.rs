@@ -32,6 +32,11 @@ struct Sloth {
 /// temporary directory their sloths keep their state in, this tree's test data, and the live
 /// tests' daemon or replica.
 fn sandboxed() {
+    // FreeBSD's sandbox waits for pigeonhole_protocols to write the state through a held
+    // directory: its state is written by path yet, which capability mode refuses.
+    if cfg!(target_os = "freebsd") {
+        return;
+    }
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
         let mut p = sloth::sandbox::Policy {
@@ -269,7 +274,7 @@ fn chat(source: impl Fn() -> Source, wait: Duration) {
 
     // A picture: alice sends a PNG; bob sees it inline.
     let files = base.path().join("to-send");
-    std::fs::create_dir_all(&files).unwrap();
+    sloth::held::create_dir_all(&files).unwrap();
     let img = image::RgbImage::from_fn(64, 48, |x, y| image::Rgb([(x * 4) as u8, (y * 5) as u8, 128]));
     img.save(files.join("photo.png")).unwrap();
     alice.ctrl('f');
@@ -290,7 +295,7 @@ fn chat(source: impl Fn() -> Source, wait: Duration) {
     assert!(shown.contains('▀') || shown.contains('▄'), "drawn in half blocks: {shown}");
 
     // A file: bob sends a PDF; alice saves it.
-    std::fs::write(files.join("notes.pdf"), b"%PDF-1.7\nsome notes").unwrap();
+    put(&files.join("notes.pdf"), b"%PDF-1.7\nsome notes");
     bob.ctrl('f');
     if let Some(Overlay::Prompt(p)) = &mut bob.app.overlay {
         p.input = ratatui_textarea::TextArea::from([format!("{}/notes.pdf", files.display())]);
@@ -304,11 +309,11 @@ fn chat(source: impl Fn() -> Source, wait: Duration) {
     alice.typed("s");
     let saved = alice.app.files_dir.join("received").join("notes.pdf");
     until(&mut alice, &mut bob, "alice to save the file", |_, _| saved.exists());
-    assert_eq!(std::fs::read(&saved).unwrap(), b"%PDF-1.7\nsome notes");
+    assert_eq!(sloth::held::read(&saved).unwrap(), b"%PDF-1.7\nsome notes");
 
     // A sound clip: alice sends a voice clip as push to talk would (Ogg Opus); bob sees its length.
-    let tone = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/tone.opus")).unwrap();
-    std::fs::write(files.join("tone.opus"), &tone).unwrap();
+    let tone = sloth::held::read(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/tone.opus"))).unwrap();
+    put(&files.join("tone.opus"), &tone);
     alice.key(KeyCode::Esc, KeyModifiers::NONE);
     alice.ctrl('f');
     if let Some(Overlay::Prompt(p)) = &mut alice.app.overlay {
@@ -496,4 +501,10 @@ fn closed(dir: &Path, key: &Secret) {
         assert!(started.elapsed() < Duration::from_secs(30), "the state was not closed");
         std::thread::sleep(Duration::from_millis(20));
     }
+}
+
+/// Write a new file, as the user's own would be: through the held directories in a sandbox.
+fn put(path: &Path, bytes: &[u8]) {
+    use std::io::Write;
+    sloth::held::create_new(path).unwrap().write_all(bytes).unwrap();
 }

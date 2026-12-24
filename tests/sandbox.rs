@@ -2,17 +2,41 @@
 //! leaves what sloth needs. One test: the sandbox is for the whole process, so this file is a
 //! process of its own.
 
+use sloth::held;
+
 #[test]
 fn the_sandbox_refuses_what_sloth_does_not_need() {
     let dir = tempfile::tempdir().unwrap();
     let state = dir.path().join("state");
-    sloth::sandbox::enter(&sloth::sandbox::Policy { write: vec![state.clone()], ..Default::default() }).expect("the sandbox");
+    #[allow(unused_mut)]
+    let mut policy = sloth::sandbox::Policy { write: vec![state.clone()], ..Default::default() };
 
-    // What it leaves: files in its directories, threads, Unix sockets.
-    std::fs::create_dir_all(&state).unwrap();
-    std::fs::write(state.join("a"), b"kept").unwrap();
-    std::fs::rename(state.join("a"), state.join("b")).unwrap();
-    assert_eq!(std::fs::read(state.join("b")).unwrap(), b"kept");
+    // FreeBSD: a kpclientd-like Unix socket and a replica-like TCP port sloth may reach through
+    // the connect helper, and a port it may not.
+    #[cfg(target_os = "freebsd")]
+    let (sock, tcp, other, _listeners) = {
+        let sock = dir.path().join("kpclientd.sock");
+        let u = std::os::unix::net::UnixListener::bind(&sock).unwrap();
+        let t = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let o = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let (tcp, other) = (t.local_addr().unwrap(), o.local_addr().unwrap());
+        let allowed = sloth::connector::Allowed { unix: vec![sock.clone()], tcp: vec![tcp] };
+        policy.helper = Some(sloth::connector::spawn(allowed).expect("the connect helper"));
+        (sock, tcp, other, (u, t, o))
+    };
+
+    sloth::sandbox::enter(&policy).expect("the sandbox");
+
+    // What it leaves: files in its directories, threads, Unix socket pairs.
+    held::create_dir_all(&state.join("sub")).unwrap();
+    {
+        use std::io::Write;
+        held::create_new(&state.join("sub/a")).unwrap().write_all(b"kept").unwrap();
+    }
+    assert_eq!(held::read(&state.join("sub/a")).unwrap(), b"kept");
+    assert!(held::create_new(&state.join("sub/a")).is_err(), "a file was written over");
+    let names = held::read_dir(&state).unwrap();
+    assert_eq!(names, vec![("sub".to_string(), true)]);
     std::thread::spawn(|| 1 + 1).join().unwrap();
     let (a, _b) = std::os::unix::net::UnixStream::pair().unwrap();
     drop(a);
@@ -39,5 +63,24 @@ fn the_sandbox_refuses_what_sloth_does_not_need() {
     {
         assert!(std::fs::read("/etc/passwd").is_err(), "a file outside the unveiled paths was read");
         assert!(std::fs::write(dir.path().join("outside"), b"x").is_err(), "a file outside the state was written");
+    }
+    #[cfg(target_os = "freebsd")]
+    {
+        // In capability mode: no path but beneath a held directory, no program.
+        let mut mode = 0;
+        // SAFETY: into a local.
+        assert_eq!(unsafe { libc::cap_getmode(&mut mode) }, 0);
+        assert_eq!(mode, 1, "not in capability mode");
+        assert!(std::fs::read("/etc/passwd").is_err(), "a file was read by path");
+        assert!(held::read(std::path::Path::new("/etc/passwd")).is_err(), "a file outside the held directories was read");
+        assert!(held::read(&state.join("../../etc/passwd")).is_err(), "a held directory was left by ..");
+        assert!(std::process::Command::new("/bin/sh").arg("-c").arg("true").status().is_err(), "a program ran");
+        // The connect helper reaches kpclientd and the replica, and nothing else.
+        std::os::unix::net::UnixStream::connect(&sock).expect("kpclientd's socket, through the helper");
+        std::net::TcpStream::connect(tcp).expect("the replica's port, through the helper");
+        let refused = std::net::TcpStream::connect(other).expect_err("a port sloth was not started to reach");
+        assert_eq!(refused.kind(), std::io::ErrorKind::PermissionDenied, "{refused}");
+        let refused = std::os::unix::net::UnixStream::connect(dir.path().join("other.sock"));
+        assert!(refused.is_err(), "a socket sloth was not started to reach");
     }
 }

@@ -1084,8 +1084,8 @@ impl App {
                 }
                 // Not a voucher: perhaps the path of a picture of its QR code.
                 let path = files::expand(text);
-                if path.is_file() {
-                    match std::fs::read(&path).ok().and_then(|b| crate::qr::decode_picture(&b)) {
+                if crate::held::is_file(&path) {
+                    match crate::held::read(&path).ok().and_then(|b| crate::qr::decode_picture(&b)) {
                         Some(found) if parse_voucher_code(found.trim()).is_some() => {
                             let check = parse_voucher_code(found.trim())
                                 .and_then(|v| <[u8; 32]>::try_from(v.as_slice()).ok())

@@ -60,34 +60,53 @@ filter does not look at paths: seccomp cannot. The AppArmor profile in the Debia
 Then it pledges `stdio rpath wpath cpath flock tty unix audio`, adding `inet dns` when the
 transport is reached by TCP. A file outside the home directory cannot be sent.
 
-## FreeBSD (and HardenedBSD): none yet
+## FreeBSD (and HardenedBSD): Capsicum
 
-Capsicum was the plan: `cap_enter`, with `cap_rights_limit` on the descriptors kept. It cannot
-be entered without breaking sloth. In capability mode every path lookup from the working
-directory or the root fails with `ECAPMODE`. Traced on HardenedBSD 15 (`ktrace -t pn`, which
-logs what capability mode would refuse) through a `--memory` session that creates a group, after
-the point where sloth would lock down:
+In capability mode (`cap_enter`) the kernel reaches no file by path, from the working
+directory or the root, and refuses `connect(2)`. Only descriptors held from before reach
+anything, each limited with `cap_rights_limit` to what it is for. sloth sets up first:
 
-- `unlink`, `rename` and `openat(AT_FDCWD, …)` of `state/state.sealed.tmp` and
-  `state/state.sealed`: pigeonhole_protocols writes the sealed state by path
-  (`sealed_file::write_in_place`), and the state is written after every change;
-- `openat(AT_FDCWD, "/dev/tty")`, 49 times in that session: crossterm reopens the terminal to
-  learn its size for every draw;
-- `openat(AT_FDCWD, "/etc/localtime")`: the time zone, read as messages are timed.
+- **Directories**, held open (`src/held.rs`): the state, cache and received-files
+  directories (look up, read, write, create, rename, unlink, sync, lock) and the home
+  directory (look up and read, for files to send). sloth reaches its files through them with
+  `openat` and its kin, and the kernel keeps every lookup beneath them, `..` included. A file
+  outside the home directory cannot be sent.
+- **The terminal**: the descriptor sloth draws on, standard input, and the saved standard
+  output and error (read, write, poll, ioctl). crossterm asks the terminal's size by
+  opening `/dev/tty` on every call, so sloth's ratatui backend asks it of the descriptor it
+  draws on (TIOCGWINSZ). crossterm's key reader and the keyboard and picture queries start
+  before the lockdown. A resize still makes crossterm try `/dev/tty`; sloth lets that
+  error pass, and the next frame takes the new size from its own descriptor.
+- **Standard output and error** while the screen is up: `/dev/null` and the log, written
+  only.
+- **The sound device**: cpal-bsd opens `/dev/dsp` once to play and once to record, and each
+  stream uses a duplicate (read, write, ioctl). Where sound channels are not shared
+  (`hw.snd.maxautovchans=0`), sloth then holds the device for its whole run.
+- **The time zone**: chrono reads `/etc/localtime` itself, per thread. sloth sets `TZ` to the
+  rule at its end, which chrono reads without opening anything. Times follow the zone's
+  current rule, not its history.
+- **The voice engine**, made before the lockdown: it makes its cache directory by path.
+- **Connecting**: a helper process (`src/connector.rs`), forked at the start while sloth
+  has one thread and no secret. sloth defines the C symbol `connect`, so the Rust code in it
+  (the thin client, the Rust Reticulum, tokio) calls sloth's in place of libc's. In
+  capability mode it sends the socket and the address to the helper over a socket pair
+  (SCM_RIGHTS). The helper connects it if the address is the one sloth was started to
+  reach (kpclientd's socket path, or the daemon's or replica's address), and answers with
+  the error. Reconnecting after kpclientd or the replica goes away works the same way.
+  A helper of sloth's own rather than Casper's `cap_net`: a few hundred lines of Rust,
+  with no C library to bind, that answers for Unix sockets as well as TCP and connects to
+  nothing else.
+- **Host names**, resolved once at the start: there is no DNS in capability mode. If the
+  name will not resolve then, sloth says so and stops; an address that changes later is not
+  followed.
 
-With `cap_enter` there, sloth stops at once: `sloth: Not permitted in capability mode (os error
-94)`. The rest is as certain from the code, though the trace did not reach it:
+Then `cap_enter`.
 
-- a new `connect(2)` to kpclientd or to the replica after either goes away;
-- the speaker and microphone (cpal-bsd opens `/dev/dsp` as they are used);
-- received files and files to send.
-
-Capsicum would need these done through descriptors kept from before: the state written with
-`openat`/`renameat` in a directory descriptor (a change to pigeonhole_protocols), the terminal's
-size read from the descriptor sloth draws on, the time zone loaded first, and a helper outside
-capability mode for connecting and for audio. That is work for a later release. Until then
-sloth on FreeBSD has the hardened build and no sandbox.
-
+**Not yet**: pigeonhole_protocols writes the sealed state by path (`sealed_file.rs`,
+`store.rs`). Until it writes through a held directory, which is being changed in
+pigeonhole_protocols, saving the state after the lockdown fails in capability mode. sloth
+runs, but what changes after it starts is not kept, and the sim tests do not run in the
+sandbox on FreeBSD yet.
 ## NetBSD: none
 
 NetBSD has no interface for a process to confine itself the way seccomp, pledge or Capsicum do.
@@ -96,7 +115,9 @@ sloth on NetBSD has the hardened build and no sandbox.
 ## Tests
 
 - `tests/sandbox.rs` enters the sandbox, checks that what sloth needs still works, and checks
-  that what it refuses is refused.
+  that what it refuses is refused. On FreeBSD that is capability mode itself: files beneath
+  the held directories and not elsewhere, `..` kept beneath, no program run, and the connect
+  helper reaching an allowed Unix socket and TCP port and refusing others.
 - `tests/sim.rs`, two and three sloths chatting with pictures, files, sound and polls, runs in
   the sandbox: on Linux in `ci.yml`, and on OpenBSD through the port's `make test`.
 - `scripts/smoke.sh` runs the real binary with `--memory` in a pseudo-terminal, twice; each run

@@ -102,6 +102,10 @@ fn main() {
         }
         source = Some(mesh_source(r, box_size).unwrap_or_else(|e| fail(&e)));
     }
+    let source = source.unwrap_or_else(|| Source::Daemon(daemon.unwrap_or_else(|| "@katzenpost".into())));
+    // FreeBSD's sandbox, set up while sloth has one thread and no secret: see capsicum().
+    #[cfg(target_os = "freebsd")]
+    let (source, helper) = capsicum(source);
     let data_dir = data.unwrap_or_else(|| dirs::data_dir().unwrap_or_else(|| PathBuf::from(".")).join("sloth"));
     let state_dir = data_dir.join("state");
     let first = !sloth::keys::exists(&state_dir);
@@ -123,10 +127,14 @@ fn main() {
         eprintln!("sloth: {e}");
         std::process::exit(1)
     });
-    let source = source.unwrap_or_else(|| Source::Daemon(daemon.unwrap_or_else(|| "@katzenpost".into())));
     let cache_dir = data_dir.join("cache");
     let files_dir = files.unwrap_or_else(|| dirs::home_dir().unwrap_or_else(|| PathBuf::from(".")).join("sloth"));
-    let sandbox = policy(&source, &[&state_dir, &cache_dir, &files_dir]);
+    #[allow(unused_mut)]
+    let mut sandbox = policy(&source, &[&state_dir, &cache_dir, &files_dir]);
+    #[cfg(target_os = "freebsd")]
+    {
+        sandbox.helper = helper;
+    }
     let setup = sloth::ui::Setup {
         source,
         state_dir,
@@ -162,6 +170,67 @@ fn policy(source: &Source, dirs: &[&std::path::Path]) -> sloth::sandbox::Policy 
         _ => p.inet = true,
     }
     p
+}
+
+/// FreeBSD: what Capsicum's capability mode needs done before it, while sloth has one thread and
+/// holds no secret. The time zone, loaded; the transport's host name, resolved, as there is no
+/// DNS in capability mode; and the connect helper, forked, allowed to connect only to the
+/// transport. Returns the source, its address resolved, and the helper's descriptor.
+#[cfg(target_os = "freebsd")]
+fn capsicum(source: Source) -> (Source, Option<i32>) {
+    time_zone();
+    let resolve = |a: &str| -> std::net::SocketAddr {
+        use std::net::ToSocketAddrs;
+        a.to_socket_addrs()
+            .ok()
+            .and_then(|mut i| i.next())
+            .unwrap_or_else(|| fail(&format!("can't resolve {a}: sloth resolves it once, at the start, on FreeBSD")))
+    };
+    let mut allowed = sloth::connector::Allowed::default();
+    let source = match source {
+        Source::Daemon(a) if a.starts_with('/') => {
+            allowed.unix.push(a.clone().into());
+            Source::Daemon(a)
+        }
+        Source::Daemon(a) if !a.starts_with('@') => {
+            let r = resolve(&a);
+            allowed.tcp.push(r);
+            Source::Daemon(r.to_string())
+        }
+        Source::SimSocket(s) => {
+            allowed.unix.push(s.clone());
+            Source::SimSocket(s)
+        }
+        Source::Mesh(a, n) => {
+            let r = resolve(&a);
+            allowed.tcp.push(r);
+            Source::Mesh(r.to_string(), n)
+        }
+        s => return (s, None),
+    };
+    match sloth::connector::spawn(allowed) {
+        Ok(fd) => (source, Some(fd)),
+        Err(e) => fail(&format!("couldn't start the connect helper: {e}")),
+    }
+}
+
+/// FreeBSD: TZ set to the zone /etc/localtime holds, as its rule, which chrono reads without
+/// opening anything: in capability mode it cannot open /etc/localtime, and would show times in
+/// UTC. TZif files from version 2 on end with that rule, between two newlines.
+#[cfg(target_os = "freebsd")]
+fn time_zone() {
+    if std::env::var_os("TZ").is_some() {
+        return;
+    }
+    let Ok(b) = std::fs::read("/etc/localtime") else { return };
+    let Some(body) = b.strip_suffix(b"\n") else { return };
+    let Some(i) = body.iter().rposition(|&c| c == b'\n') else { return };
+    let rule = &body[i + 1..];
+    if rule.is_empty() || !rule.iter().all(|c| c.is_ascii_graphic()) {
+        return;
+    }
+    // SAFETY: sloth has one thread yet.
+    unsafe { std::env::set_var("TZ", String::from_utf8_lossy(rule).as_ref()) };
 }
 
 fn fail(e: &str) -> ! {

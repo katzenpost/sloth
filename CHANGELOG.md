@@ -35,7 +35,9 @@ hushphone and katzenqt.
   - Linux: a seccomp filter (no programs, no processes, only the sockets it needs).
   - OpenBSD: `pledge` and `unveil` (its own directories; the home directory read-only, so
     files to send must be under it).
-  - FreeBSD and NetBSD: none yet, see `docs/sandbox.md`.
+  - FreeBSD and HardenedBSD: Capsicum (held directories, the home directory read-only, a
+    helper that connects only to the transport).
+  - NetBSD: none. See `docs/sandbox.md`.
   - The Debian package also ships an AppArmor profile.
 - **Hardened builds**: every binary and package is PIE, with full RELRO (BIND_NOW), a
   non-executable stack, and its C (highctidh) built with `-fstack-protector-strong`,

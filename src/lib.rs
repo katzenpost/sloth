@@ -3,7 +3,10 @@
 //! in the same groups as hushphone, katzenqt, jam, frank_chat and katzenrns.
 
 pub mod backend;
+#[cfg(target_os = "freebsd")]
+pub mod connector;
 pub mod files;
+pub mod held;
 pub mod keys;
 pub mod mesh;
 pub mod name;

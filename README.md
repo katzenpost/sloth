@@ -174,7 +174,9 @@ in [hushphone](https://github.com/katzenpost/hushphone) and katzenqt. See
     needs;
   - on OpenBSD, `pledge` and `unveil`: only its own directories, and your home directory to
     read files to send from.
-  - FreeBSD and NetBSD have none yet. The Debian package also has an AppArmor profile. See
+  - on FreeBSD and HardenedBSD, Capsicum: no file but in its own directories and your home
+    directory, no connection but to its transport.
+  - NetBSD has none. The Debian package also has an AppArmor profile. See
     [docs/sandbox.md](docs/sandbox.md).
 - **Hardened builds**: PIE, full RELRO, a non-executable stack, and its C code built with stack
   protection and `_FORTIFY_SOURCE`.

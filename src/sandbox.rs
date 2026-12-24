@@ -14,11 +14,13 @@
 //!   create), the home directory (read, for files to send), the terminal, sndio, time zones and
 //!   the resolver's files; then `pledge("stdio rpath wpath cpath flock tty unix audio")`, plus
 //!   `inet dns` when the transport is reached by TCP.
-//! - **FreeBSD, NetBSD and the rest**: none. Capsicum's capability mode refuses every path
-//!   lookup from the working directory or the root, and sloth's state is written by path by
-//!   pigeonhole_protocols, crossterm reopens `/dev/tty` for every draw, the client dials
-//!   kpclientd again whenever it goes, and audio devices open as they are used: see
-//!   docs/sandbox.md. NetBSD has no comparable interface.
+//! - **FreeBSD** (and HardenedBSD): Capsicum. The state, cache and received-files directories
+//!   and the home directory are held open ([`crate::held`]), the sound device too
+//!   (`cpal::hold_devices`), every descriptor kept is limited with `cap_rights_limit` to what it
+//!   is used for, and then `cap_enter`: from there no path is reached but beneath a held
+//!   directory, and sockets are connected by a helper forked at the start
+//!   ([`crate::connector`]).
+//! - **NetBSD and the rest**: none (see docs/sandbox.md).
 
 use std::path::PathBuf;
 
@@ -33,12 +35,19 @@ pub struct Policy {
     pub sockets: Vec<PathBuf>,
     /// Whether it reaches its transport by TCP, so needs IPv4, IPv6 and DNS.
     pub inet: bool,
+    /// FreeBSD: descriptors of the terminal, kept to read keys from and draw on.
+    pub terminal: Vec<i32>,
+    /// FreeBSD: descriptors only written to: standard output and error while the screen is up.
+    pub output: Vec<i32>,
+    /// FreeBSD: the connect helper's socket.
+    pub helper: Option<i32>,
 }
 
 /// Whether this build of sloth has a sandbox on this system.
 pub const AVAILABLE: bool = cfg!(any(
     all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64")),
-    target_os = "openbsd"
+    target_os = "openbsd",
+    target_os = "freebsd"
 ));
 
 /// Lock the process down to `p`, for every thread it has and will have. It cannot be undone.
@@ -307,7 +316,106 @@ mod imp {
     }
 }
 
-#[cfg(not(any(all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64")), target_os = "openbsd")))]
+#[cfg(target_os = "freebsd")]
+mod imp {
+    use super::Policy;
+
+    // sys/capsicum.h: CAPRIGHT(idx, bit) is (1 << (57 + idx)) | bit.
+    const fn right(idx: u32, bit: u64) -> u64 {
+        (1 << (57 + idx)) | bit
+    }
+    const READ: u64 = right(0, 0x1);
+    const WRITE: u64 = right(0, 0x2);
+    const SEEK: u64 = right(0, 0x4 | 0x8);
+    const MMAP: u64 = right(0, 0x10);
+    const CREATE: u64 = right(0, 0x40);
+    const FSYNC: u64 = right(0, 0x100);
+    const FTRUNCATE: u64 = right(0, 0x200);
+    const LOOKUP: u64 = right(0, 0x400);
+    const FCHMOD: u64 = right(0, 0x2000);
+    const FCNTL: u64 = right(0, 0x8000);
+    const FLOCK: u64 = right(0, 0x10000);
+    const FSTAT: u64 = right(0, 0x80000);
+    const FSTATFS: u64 = right(0, 0x100000);
+    const FUTIMES: u64 = right(0, 0x200000);
+    const MKDIRAT: u64 = right(0, 0x400 | 0x800000);
+    const RENAMEAT_SOURCE: u64 = right(0, 0x400 | 0x4000000);
+    const UNLINKAT: u64 = right(0, 0x400 | 0x10000000);
+    const RENAMEAT_TARGET: u64 = right(0, 0x400 | 0x40000000000);
+    const EVENT: u64 = right(1, 0x20);
+    const IOCTL: u64 = right(1, 0x80);
+
+    /// A directory sloth keeps files in, and the files opened beneath it.
+    const DIR_RW: &[u64] = &[
+        LOOKUP, READ, WRITE, SEEK, MMAP, CREATE, FSTAT, FSTATFS, FSYNC, FTRUNCATE, FCNTL, FLOCK, FCHMOD, FUTIMES,
+        MKDIRAT, UNLINKAT, RENAMEAT_SOURCE, RENAMEAT_TARGET,
+    ];
+    /// The home directory: files to send, read.
+    const DIR_R: &[u64] = &[LOOKUP, READ, SEEK, MMAP, FSTAT, FSTATFS, FCNTL];
+    /// The terminal: keys read, the screen drawn, its modes and size.
+    const TERMINAL: &[u64] = &[READ, WRITE, EVENT, IOCTL, FSTAT, FCNTL];
+    /// Standard output and error while the screen is up: /dev/null and the log.
+    const OUTPUT: &[u64] = &[WRITE, SEEK, FSTAT, FCNTL];
+    /// The sound device: samples, and its settings.
+    const SOUND: &[u64] = &[READ, WRITE, IOCTL, EVENT, FSTAT, FCNTL];
+    /// The connect helper's socket: requests and answers.
+    const HELPER: &[u64] = &[READ, WRITE, EVENT, FSTAT];
+
+    fn limit(fd: i32, rights: &[u64]) -> Result<(), String> {
+        // SAFETY: a zeroed cap_rights_t filled by __cap_rights_init, with the rights and a
+        // terminating 0 (as cap_rights_init does), then applied to a descriptor of ours.
+        unsafe {
+            let mut r: libc::cap_rights_t = std::mem::zeroed();
+            libc::__cap_rights_init(0, &mut r, 0u64);
+            for &one in rights {
+                libc::__cap_rights_set(&mut r, one, 0u64);
+            }
+            if libc::cap_rights_limit(fd, &r) != 0 {
+                return Err(format!("cap_rights_limit {fd}: {}", std::io::Error::last_os_error()));
+            }
+        }
+        Ok(())
+    }
+
+    pub fn enter(p: &Policy) -> Result<(), String> {
+        for d in &p.write {
+            let fd = crate::held::hold(d, true).map_err(|e| format!("{}: {e}", d.display()))?;
+            limit(fd, DIR_RW)?;
+        }
+        for d in &p.read {
+            match crate::held::hold(d, false) {
+                Ok(fd) => limit(fd, DIR_R)?,
+                // A directory that is not there has nothing to read.
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => return Err(format!("{}: {e}", d.display())),
+            }
+        }
+        for fd in cpal::hold_devices().into_iter().flatten() {
+            limit(fd, SOUND)?;
+        }
+        for &fd in &p.terminal {
+            limit(fd, TERMINAL)?;
+        }
+        for &fd in &p.output {
+            limit(fd, OUTPUT)?;
+        }
+        if let Some(fd) = p.helper {
+            limit(fd, HELPER)?;
+        }
+        // SAFETY: a system call without arguments.
+        if unsafe { libc::cap_enter() } != 0 {
+            return Err(format!("cap_enter: {}", std::io::Error::last_os_error()));
+        }
+        crate::held::confine();
+        Ok(())
+    }
+}
+
+#[cfg(not(any(
+    all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64")),
+    target_os = "openbsd",
+    target_os = "freebsd"
+)))]
 mod imp {
     use super::Policy;
 

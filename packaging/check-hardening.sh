@@ -31,7 +31,7 @@ shift $((OPTIND - 1))
 if [ -n "$build" ]; then
 	# Found by what it says, not where: cargo has laid out its build directory in more than one
 	# way (build/highctidh-HASH/output, and in newer releases a directory per package).
-	marker='rerun-if-env-changed=HIGHCTIDH_LIB_DIR'
+	marker='^cargo:rerun-if-env-changed=HIGHCTIDH_LIB_DIR'
 	out=$(find "$build" -type f -name output -exec grep -l "$marker" {} + 2>/dev/null | head -n 1)
 	# Any small file saying it, whatever its name.
 	[ -n "$out" ] || out=$(find "$build" -type f -size -256k -exec grep -l "$marker" {} + 2>/dev/null | head -n 1)

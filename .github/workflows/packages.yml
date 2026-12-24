@@ -140,6 +140,8 @@ jobs:
             pkg info -l sloth
             sh $top/packaging/check-hardening.sh -b $(make -V WRKDIR) /usr/local/bin/sloth
             sh $top/scripts/smoke.sh /usr/local/bin/sloth /tmp/smoke
+            # The tests, the sandbox test in capability mode among them, as the port builds them.
+            make test
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: freebsd
@@ -184,6 +186,7 @@ jobs:
             cp distfiles/sloth-*.tar.gz /usr/ports/distfiles/
             cd /usr/ports/mystuff/net/sloth
             make build
+            sh $top/packaging/check-hardening.sh -b $(make show=WRKDIR) || { ls -la $(make show=WRKDIR); exit 1; }
             make port-lib-depends-check
             make install
             sloth --help >/dev/null && sloth --list-themes
@@ -194,7 +197,7 @@ jobs:
             pkg_add -D unsigned $top/dist/sloth-$v.tgz
             sloth --help >/dev/null && sloth --list-themes
             pkg_info -L sloth
-            sh $top/packaging/check-hardening.sh -b $(make show=WRKDIR) /usr/local/bin/sloth
+            sh $top/packaging/check-hardening.sh /usr/local/bin/sloth
             sh $top/scripts/smoke.sh /usr/local/bin/sloth /tmp/smoke
             # The tests, the sim tests in the sandbox among them, as the port builds them.
             make test
