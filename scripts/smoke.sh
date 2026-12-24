@@ -1,0 +1,65 @@
+#!/bin/sh
+# Runs sloth --memory, in its sandbox, in a pseudo-terminal: twice, the first start making the
+# sealed state and the second opening it again. Each must draw the screen and quit with 0 on
+# Ctrl+Q. CI runs it on every system sloth is packaged for.
+#
+#   scripts/smoke.sh SLOTH [SCRATCH_DIR]
+#
+# Needs only sh and script(1).
+set -eu
+
+sloth=$1
+dir=${2:-$(mktemp -d)}
+mkdir -p "$dir"
+printf 'smoke test passphrase\n' >"$dir/pass"
+cat >"$dir/run.sh" <<EOF
+stty rows 40 cols 120
+TERM=xterm-256color "$sloth" --memory --name smoke --data "$dir/data" --files "$dir/files" \\
+	--passphrase-file "$dir/pass"
+echo \$? >"$dir/rc"
+EOF
+
+fail() {
+	echo "smoke: FAIL: $*" >&2
+	for f in "$dir/screen" "$dir/data/cache/sloth.log"; do
+		[ -f "$f" ] && { echo "--- $f" >&2; tail -c 4000 "$f" | tr -d '\033' >&2; echo >&2; }
+	done
+	exit 1
+}
+
+for start in first second; do
+	rm -f "$dir/rc" "$dir/screen"
+	# Ctrl+Q once the screen is up, and again until sloth has gone: sent sooner, before the
+	# terminal is raw, the terminal takes it for XON.
+	(
+		i=0
+		until grep -q 'No groups yet' "$dir/screen" 2>/dev/null || [ $i -ge 50 ]; do
+			sleep 1
+			i=$((i + 1))
+		done
+		sleep 1
+		while [ ! -f "$dir/rc" ] && [ $i -lt 58 ]; do
+			printf '\021'
+			sleep 3
+			i=$((i + 3))
+		done
+	) | case $(uname) in
+	# Each flushing what it records, which the loop above reads.
+	Linux) script -q -f -c "sh $dir/run.sh" "$dir/screen" ;;
+	FreeBSD) script -q -F "$dir/screen" sh "$dir/run.sh" ;;
+	NetBSD) script -f -c "sh $dir/run.sh" "$dir/screen" ;;
+	*) script -c "sh $dir/run.sh" "$dir/screen" ;;
+	esac >/dev/null 2>&1 &
+	pid=$!
+	(sleep 60 && kill $pid 2>/dev/null) &
+	watchdog=$!
+	wait $pid || true
+	kill $watchdog 2>/dev/null || true
+	[ -f "$dir/rc" ] || fail "$start start: sloth did not exit within 60 s"
+	rc=$(cat "$dir/rc")
+	[ "$rc" = 0 ] || fail "$start start: sloth exited $rc"
+	grep -q 'No groups yet' "$dir/screen" || fail "$start start: sloth did not draw its screen"
+	echo "smoke: $start start: drew the screen and quit with 0"
+done
+[ -f "$dir/data/state.key" ] && [ -f "$dir/data/state/state.sealed" ] || fail "no sealed state in $dir/data"
+echo "smoke: ok"

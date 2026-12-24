@@ -9,6 +9,7 @@ pub mod mesh;
 pub mod name;
 pub mod polls;
 pub mod qr;
+pub mod sandbox;
 pub mod shrink;
 pub mod sound;
 pub mod text;

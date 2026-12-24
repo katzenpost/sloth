@@ -27,8 +27,31 @@ struct Sloth {
     wait: Duration,
 }
 
+/// These tests run in sloth's sandbox, as sloth does once it is up (on Linux and OpenBSD; see
+/// src/sandbox.rs): entered by the first sloth made, for the whole process. It leaves them the
+/// temporary directory their sloths keep their state in, this tree's test data, and the live
+/// tests' daemon or replica.
+fn sandboxed() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let mut p = sloth::sandbox::Policy {
+            write: vec![std::env::temp_dir()],
+            read: vec![env!("CARGO_MANIFEST_DIR").into()],
+            ..Default::default()
+        };
+        match std::env::var("SLOTH_LIVE_DAEMON") {
+            Ok(d) if d.starts_with('/') => p.sockets.push(d.into()),
+            Ok(d) if !d.starts_with('@') => p.inet = true,
+            _ => {}
+        }
+        p.inet |= std::env::var_os("SLOTH_LIVE_REPLICA").is_some();
+        sloth::sandbox::enter(&p).expect("the sandbox");
+    });
+}
+
 impl Sloth {
     fn new(source: Source, wait: Duration, dir: &Path, name: &str, key: u8) -> Sloth {
+        sandboxed();
         let (tx, rx) = mpsc::unbounded_channel();
         let tell = tx.clone();
         let cmd = backend::spawn(

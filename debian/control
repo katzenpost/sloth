@@ -5,6 +5,7 @@ Maintainer: Katzenpost <packages@katzenpost.network>
 # No cargo or rustc: sloth needs Rust 1.89 or later, newer than Debian 13's, so the build uses
 # rustup's stable cargo from PATH (scripts/deb.sh installs it).
 Build-Depends: debhelper-compat (= 13),
+               dh-apparmor,
                libasound2-dev,
                pkg-config
 Standards-Version: 4.7.2
@@ -17,6 +18,7 @@ Package: sloth
 Architecture: any
 Depends: ${shlibs:Depends},
          ${misc:Depends}
+Suggests: apparmor
 Description: private group chat for the terminal, over the Katzenpost mixnet
  sloth is a terminal group chat client for Pigeonhole's katzenqt1 groups, the
  same groups hushphone and katzenqt use. Messages travel over the Katzenpost

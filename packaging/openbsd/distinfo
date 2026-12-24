@@ -332,6 +332,7 @@ SHA256 (cargo/salsa20-0.10.2.tar.gz) = l6IvWvMfc6lUwQKJyT6KUMwj2XHoDuRG8fb3E3oIg
 SHA256 (cargo/same-file-1.0.6.tar.gz) = k/wdw6qpv+2V4C5urau0uvfjB4sL0bTXtrC2g3iQBQI=
 SHA256 (cargo/scopeguard-1.2.0.tar.gz) = lBQ/N3JRCfksJi7Sz15ZvOdJjAG8wVAte5r+Q5pOn0k=
 SHA256 (cargo/sec1-0.8.1.tar.gz) = 1W1DfC8ZIDzl9xIuUHgx3pbz0tTTvlr0SgsKCdioDk0=
+SHA256 (cargo/seccompiler-0.5.0.tar.gz) = pK5V3laHdIHREqVZu8EmZ2Nf2vXgBXEv1OKy+lD/yIQ=
 SHA256 (cargo/self_cell-1.3.0.tar.gz) = KrQsoCdJ4SAJfjKNkdQVMlvfQ7HHLEyLrfNzdf5AqBM=
 SHA256 (cargo/semver-1.0.28.tar.gz) = inhS0C/ISJguDBZ+8WOq/5zZHcZAuoXiY8sc5G+uUc0=
 SHA256 (cargo/serde-1.0.230.tar.gz) = hDeotGAe53DODHc0gNIcdg7mL4/WSs+mYsSrcKmE96k=
@@ -834,6 +835,7 @@ SIZE (cargo/salsa20-0.10.2.tar.gz) = 12780
 SIZE (cargo/same-file-1.0.6.tar.gz) = 10183
 SIZE (cargo/scopeguard-1.2.0.tar.gz) = 11619
 SIZE (cargo/sec1-0.8.1.tar.gz) = 22369
+SIZE (cargo/seccompiler-0.5.0.tar.gz) = 130223
 SIZE (cargo/self_cell-1.3.0.tar.gz) = 23869
 SIZE (cargo/semver-1.0.28.tar.gz) = 33064
 SIZE (cargo/serde-1.0.230.tar.gz) = 83171

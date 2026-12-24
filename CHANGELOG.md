@@ -31,6 +31,12 @@ hushphone and katzenqt.
   `--wire-version`.
 - **Platforms**: built and tested on FreeBSD (sound through OSS); built in CI on Linux, OpenBSD
   (without Reticulum) and NetBSD, otherwise untested. Rust 1.89 or later.
+- **Sandbox**: once it is up, sloth confines itself.
+  - Linux: a seccomp filter (no programs, no processes, only the sockets it needs).
+  - OpenBSD: `pledge` and `unveil` (its own directories; the home directory read-only, so
+    files to send must be under it).
+  - FreeBSD and NetBSD: none yet, see `docs/sandbox.md`.
+  - The Debian package also ships an AppArmor profile.
 - **Hardened builds**: every binary and package is PIE, with full RELRO (BIND_NOW), a
   non-executable stack, and its C (highctidh) built with `-fstack-protector-strong`,
   `-D_FORTIFY_SOURCE=2` and `-fstack-clash-protection`, checked in CI.

@@ -169,6 +169,15 @@ in [hushphone](https://github.com/katzenpost/hushphone) and katzenqt. See
   message you send, so staying quiet reveals nothing, even whether you are online.
 - **Anyone you add** reads everything said in the group. Names are chosen by each member, not
   verified.
+- **In a sandbox**, once it is up:
+  - on Linux, a seccomp filter: no running programs, no new processes, only the sockets it
+    needs;
+  - on OpenBSD, `pledge` and `unveil`: only its own directories, and your home directory to
+    read files to send from.
+  - FreeBSD and NetBSD have none yet. The Debian package also has an AppArmor profile. See
+    [docs/sandbox.md](docs/sandbox.md).
+- **Hardened builds**: PIE, full RELRO, a non-executable stack, and its C code built with stack
+  protection and `_FORTIFY_SOURCE`.
 - sloth is version 0.0.1. Do not rely on it where your safety depends on it.
 
 ## Building from source

@@ -28,3 +28,26 @@ jobs:
       - run: cargo build --locked
       - run: sh packaging/check-hardening.sh -b target target/debug/sloth
       - run: cargo test --locked
+      # sloth itself, in its sandbox, in a terminal.
+      - run: sh scripts/smoke.sh target/debug/sloth "$RUNNER_TEMP/smoke"
+      # The Debian package's AppArmor profile, enforced by this runner's AppArmor: the Debian 13
+      # package builds in a container, which cannot load a profile, and its binary needs a newer
+      # glibc than this runner's, so this one stands in for it at /usr/bin/sloth.
+      - name: AppArmor profile, enforced
+        run: |
+          sudo install -m 0755 target/debug/sloth /usr/bin/sloth
+          sudo install -m 0644 debian/apparmor/usr.bin.sloth /etc/apparmor.d/usr.bin.sloth
+          sudo apparmor_parser -r -W /etc/apparmor.d/usr.bin.sloth
+          sudo aa-status | awk '/profiles are in enforce mode/ {on = 1; next} /profiles are in/ {on = 0} on' |
+            grep -qx '[[:space:]]*sloth' || { echo "::error::the sloth profile is not in enforce mode"; exit 1; }
+          echo "sloth's profile is in enforce mode"
+          # It refuses what it should: a file in ~/.ssh, even sloth's own user's.
+          mkdir -p ~/.ssh && echo secret > ~/.ssh/sloth-test
+          if /usr/bin/sloth --memory --name t --data ~/sloth/denied --passphrase-file ~/.ssh/sloth-test </dev/null 2>err; then
+            echo "::error::sloth read ~/.ssh under its profile"; exit 1
+          fi
+          cat err && grep -q 'Permission denied' err
+          rm ~/.ssh/sloth-test
+          # And sloth works under it, its state and files under ~/sloth.
+          sh scripts/smoke.sh /usr/bin/sloth ~/sloth/smoke
+          sudo dmesg | grep 'apparmor="DENIED"' | grep 'profile="sloth"' || echo "no denials"

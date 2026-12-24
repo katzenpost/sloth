@@ -54,6 +54,9 @@ toml = { version = "0.8", default-features = false, features = ["parse"] }
 [target.'cfg(not(target_os = "openbsd"))'.dependencies]
 pigeonhole_protocols = { git = "https://github.com/katzenpost/pigeonhole_protocols", rev = "a015d1ff3dabdc431e608e79f0c10dce4aef2381", features = ["reticulum-rs"] }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+seccompiler = "0.5"
+
 [dev-dependencies]
 tempfile = "3"
 

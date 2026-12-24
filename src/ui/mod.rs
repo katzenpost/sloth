@@ -36,6 +36,8 @@ pub struct Setup {
     pub keys: Keys,
     pub wire_version: u64,
     pub theme: crate::theme::Theme,
+    /// What sloth may do once it has set itself up: see [`crate::sandbox`].
+    pub sandbox: crate::sandbox::Policy,
 }
 
 /// Standard output and error as they were while the screen is ours: libraries print (rustic_audio
@@ -100,6 +102,7 @@ pub fn osc52(text: &str) -> String {
 
 /// Run until the user quits.
 pub fn run(setup: Setup) -> Result<(), String> {
+    let policy = setup.sandbox.clone();
     let (tx, mut rx) = mpsc::unbounded_channel::<Event>();
     let tell = tx.clone();
     let cmd = backend::spawn(
@@ -142,6 +145,12 @@ pub fn run(setup: Setup) -> Result<(), String> {
             return Err(format!("couldn't keep printing off the screen: {e}"));
         }
     };
+    // Everything that needs broad access is open: the terminal, the log, the picture protocol
+    // asked for, the state's key. From here on sloth runs in its sandbox.
+    if let Err(e) = crate::sandbox::enter(&policy) {
+        restore(kitty_keys);
+        return Err(format!("couldn't enter the sandbox: {e}"));
+    }
 
     let r = run_loop(&mut app, &mut screen, &mut rx, tty);
     restore(kitty_keys);

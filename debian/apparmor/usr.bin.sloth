@@ -1,0 +1,57 @@
+# AppArmor profile for sloth, installed by the Debian package. It complements sloth's own
+# seccomp filter, which cannot see paths (see docs/sandbox.md): this one says which files sloth
+# may touch.
+#
+# sloth keeps its state in ~/.local/share/sloth (or $XDG_DATA_HOME/sloth), its themes in
+# ~/.config/sloth, and received files in ~/sloth. Files to send, and pictures of a QR code, are
+# read from anywhere in the home directory but ~/.ssh and ~/.gnupg. A --data or --files
+# directory outside the home directory is refused.
+
+abi <abi/3.0>,
+
+include <tunables/global>
+
+profile sloth /usr/bin/sloth {
+  include <abstractions/base>
+  include <abstractions/consoles>
+  # ALSA, PulseAudio and PipeWire: the speaker and microphone for vouchers and voice clips.
+  include <abstractions/audio>
+  # host:port for kpclientd, and a replica's address.
+  include <abstractions/nameservice>
+
+  # kpclientd's thin client socket (@katzenpost, a path, or host:port), PulseAudio's and
+  # PipeWire's sockets, and a replica's Reticulum TCP interface.
+  network unix stream,
+  network unix seqpacket,
+  network inet stream,
+  network inet6 stream,
+
+  /usr/bin/sloth mr,
+
+  # Rust's runtime: the main thread's stack, the CPUs it may use.
+  owner @{PROC}/@{pid}/maps r,
+  owner @{PROC}/@{pid}/cgroup r,
+  owner @{PROC}/@{pid}/mountinfo r,
+  owner @{PROC}/@{pid}/task/@{tid}/comm rw,
+  @{sys}/fs/cgroup/** r,
+  @{sys}/devices/system/cpu/** r,
+
+  # The sealed state and its cache, the themes and config, received files.
+  owner @{HOME}/.local/share/sloth/ rw,
+  owner @{HOME}/.local/share/sloth/** rwk,
+  owner @{HOME}/.config/sloth/ r,
+  owner @{HOME}/.config/sloth/** r,
+  owner @{HOME}/sloth/ rw,
+  owner @{HOME}/sloth/** rwk,
+
+  # Files to send, and the passphrase file: read from the home directory.
+  owner @{HOME}/ r,
+  owner @{HOME}/** r,
+  deny @{HOME}/.ssh/** rwklx,
+  deny @{HOME}/.gnupg/** rwklx,
+
+  # kpclientd's socket, given as a path, where it usually is.
+  owner /run/user/*/** rw,
+
+  include if exists <local/usr.bin.sloth>
+}

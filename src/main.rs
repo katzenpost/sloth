@@ -123,20 +123,45 @@ fn main() {
         eprintln!("sloth: {e}");
         std::process::exit(1)
     });
+    let source = source.unwrap_or_else(|| Source::Daemon(daemon.unwrap_or_else(|| "@katzenpost".into())));
+    let cache_dir = data_dir.join("cache");
+    let files_dir = files.unwrap_or_else(|| dirs::home_dir().unwrap_or_else(|| PathBuf::from(".")).join("sloth"));
+    let sandbox = policy(&source, &[&state_dir, &cache_dir, &files_dir]);
     let setup = sloth::ui::Setup {
-        source: source.unwrap_or_else(|| Source::Daemon(daemon.unwrap_or_else(|| "@katzenpost".into()))),
+        source,
         state_dir,
-        cache_dir: data_dir.join("cache"),
-        files_dir: files.unwrap_or_else(|| dirs::home_dir().unwrap_or_else(|| PathBuf::from(".")).join("sloth")),
+        cache_dir,
+        files_dir,
         name,
         keys: Keys::Given(key),
         wire_version,
         theme,
+        sandbox,
     };
     if let Err(e) = sloth::ui::run(setup) {
         eprintln!("sloth: {e}");
         std::process::exit(1);
     }
+}
+
+/// What sloth's sandbox leaves it, reaching Pigeonhole through `source` and keeping its files
+/// in `dirs`: those directories, the home directory to read files to send from, and the
+/// transport's socket or the network.
+fn policy(source: &Source, dirs: &[&std::path::Path]) -> sloth::sandbox::Policy {
+    let mut p = sloth::sandbox::Policy {
+        write: dirs.iter().map(|d| d.to_path_buf()).collect(),
+        read: dirs::home_dir().into_iter().collect(),
+        ..Default::default()
+    };
+    match source {
+        Source::Memory(_) => {}
+        Source::SimSocket(s) => p.sockets.push(s.clone()),
+        // As pigeonhole_protocols' dial_config reads it: @name and /path are Unix sockets.
+        Source::Daemon(a) if a.starts_with('@') => {}
+        Source::Daemon(a) if a.starts_with('/') => p.sockets.push(a.into()),
+        _ => p.inet = true,
+    }
+    p
 }
 
 fn fail(e: &str) -> ! {

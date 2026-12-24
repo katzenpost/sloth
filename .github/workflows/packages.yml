@@ -42,6 +42,18 @@ jobs:
           apt-get install -y ./dist/sloth_*.deb
           sloth --help >/dev/null && sloth --list-themes
           sh packaging/check-hardening.sh -b target /usr/bin/sloth
+          sh scripts/smoke.sh /usr/bin/sloth /tmp/smoke
+      # A container cannot load an AppArmor profile, so here the package's is checked for being
+      # there, parsing, and being loaded on install and removed on purge; ci.yml enforces it.
+      - name: AppArmor profile
+        run: |
+          apt-get install -y --no-install-recommends apparmor
+          test -f /etc/apparmor.d/usr.bin.sloth
+          apparmor_parser -Q -T -K /etc/apparmor.d/usr.bin.sloth && echo "the profile parses"
+          dpkg-deb -e dist/sloth_*.deb ctl
+          grep -q 'apparmor_parser' ctl/postinst && grep -q 'usr.bin.sloth' ctl/postinst
+          grep -q 'usr.bin.sloth' ctl/postrm
+          echo "postinst loads it and postrm removes it on purge"
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: deb
@@ -77,6 +89,7 @@ jobs:
           pacman -U --noconfirm dist/sloth-*.pkg.tar.zst
           sloth --help >/dev/null && sloth --list-themes
           sh packaging/check-hardening.sh -b packaging/arch/src /usr/bin/sloth
+          sh scripts/smoke.sh /usr/bin/sloth /tmp/smoke
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: arch
@@ -126,6 +139,7 @@ jobs:
             sloth --help >/dev/null && sloth --list-themes
             pkg info -l sloth
             sh $top/packaging/check-hardening.sh -b $(make -V WRKDIR) /usr/local/bin/sloth
+            sh $top/scripts/smoke.sh /usr/local/bin/sloth /tmp/smoke
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: freebsd
@@ -181,6 +195,9 @@ jobs:
             sloth --help >/dev/null && sloth --list-themes
             pkg_info -L sloth
             sh $top/packaging/check-hardening.sh -b $(make show=WRKDIR) /usr/local/bin/sloth
+            sh $top/scripts/smoke.sh /usr/local/bin/sloth /tmp/smoke
+            # The tests, the sim tests in the sandbox among them, as the port builds them.
+            make test
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: openbsd
@@ -239,6 +256,7 @@ jobs:
             sloth --help >/dev/null && sloth --list-themes
             pkg_info -L sloth
             sh $top/packaging/check-hardening.sh -b $(make show-var VARNAME=WRKDIR) /usr/pkg/bin/sloth
+            sh $top/scripts/smoke.sh /usr/pkg/bin/sloth /tmp/smoke
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: netbsd
@@ -260,4 +278,5 @@ jobs:
       - run: ./result/bin/sloth --help >/dev/null && ./result/bin/sloth --list-themes
       # The flake's postBuild has checked highctidh's CFLAGS inside the build.
       - run: sh packaging/check-hardening.sh "$(readlink -f result)/bin/sloth"
+      - run: sh scripts/smoke.sh "$(readlink -f result)/bin/sloth" "$RUNNER_TEMP/smoke"
       - run: nix flake check path:.
