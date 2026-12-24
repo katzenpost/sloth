@@ -2,7 +2,7 @@ name: Packages
 
 # Builds the Debian 13 .deb, the Arch package, the FreeBSD, OpenBSD and NetBSD ports and the Nix
 # flake, installs and runs each. A release (release.yml) calls this and publishes the .deb, the
-# Arch package and the FreeBSD package; OpenBSD and NetBSD are source ports only.
+# Arch package and the FreeBSD, OpenBSD and NetBSD packages.
 
 on:
   push:
@@ -128,8 +128,9 @@ jobs:
           name: freebsd
           path: dist/*.pkg
 
-  # The port in packaging/openbsd, in an OpenBSD 8.0 VM: built, installed and run, not published.
-  # Its distinfo names the release tarball, so this builds that from the checkout as above.
+  # The port in packaging/openbsd, in an OpenBSD 8.0 VM. Its distinfo names the release tarball,
+  # so this builds that from the checkout as above. Its package is named for OpenBSD 8.0 amd64,
+  # which its WANTLIB versions tie it to, and installed again from that name.
   openbsd:
     runs-on: ubuntu-24.04
     steps:
@@ -153,11 +154,13 @@ jobs:
           release: "8.0"
           mem: 8192
           usesh: true
+          copyback: true
           prepare: |
             pkg_add -I rust cargo-generate-vendor
             ftp -o - https://cdn.openbsd.org/pub/OpenBSD/$(uname -r)/ports.tar.gz | tar -xzf - -C /usr
           run: |
             set -e
+            top=$PWD
             mkdir -p /usr/ports/mystuff/net /usr/ports/distfiles
             cp -R packaging/openbsd /usr/ports/mystuff/net/sloth
             cp distfiles/sloth-*.tar.gz /usr/ports/distfiles/
@@ -166,8 +169,20 @@ jobs:
             make port-lib-depends-check
             make install
             sloth --help >/dev/null && sloth --list-themes
+            v=$(make show=V)
+            mkdir -p $top/dist
+            cp $(find /usr/ports/packages -name sloth-$v.tgz | head -1) $top/dist/sloth-$v-openbsd-$(uname -r)-$(uname -m).tgz
+            pkg_delete sloth
+            pkg_add -D unsigned $top/dist/sloth-$v-openbsd-*.tgz
+            sloth --help >/dev/null && sloth --list-themes
+            pkg_info -L sloth
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: openbsd
+          path: dist/*.tgz
 
-  # The package in packaging/netbsd, in a NetBSD 11.1 VM: built, installed and run, not published.
+  # The package in packaging/netbsd, in a NetBSD 11.1 VM. Its binary package is named for NetBSD
+  # 11.1 amd64 and installed again from that name.
   netbsd:
     runs-on: ubuntu-24.04
     steps:
@@ -192,6 +207,7 @@ jobs:
           release: "11.1"
           mem: 8192
           usesh: true
+          copyback: true
           prepare: |
             export PATH=$PATH:/usr/pkg/bin:/usr/pkg/sbin
             command -v pkgin || PKG_PATH=https://cdn.NetBSD.org/pub/pkgsrc/packages/NetBSD/$(uname -p)/$(uname -r)/All pkg_add pkgin
@@ -205,9 +221,22 @@ jobs:
             mkdir -p /usr/pkgsrc/chat/sloth /usr/pkgsrc/distfiles
             cp -R packaging/netbsd/. /usr/pkgsrc/chat/sloth/
             cp distfiles/sloth-*.tar.gz /usr/pkgsrc/distfiles/
+            top=$PWD
             cd /usr/pkgsrc/chat/sloth
             make install
             sloth --help >/dev/null && sloth --list-themes
+            make package
+            v=$(make show-var VARNAME=PKGVERSION)
+            mkdir -p $top/dist
+            cp $(make show-var VARNAME=PKGFILE) $top/dist/sloth-$v-netbsd-$(uname -r)-$(uname -m).tgz
+            pkg_delete sloth
+            pkg_add $top/dist/sloth-$v-netbsd-*.tgz
+            sloth --help >/dev/null && sloth --list-themes
+            pkg_info -L sloth
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: netbsd
+          path: dist/*.tgz
 
   nix:
     runs-on: ubuntu-24.04

@@ -27,14 +27,18 @@ sudo pacman -U sloth-0.0.1-1-x86_64.pkg.tar.zst               # Arch
 tar xzf sloth-0.0.1-linux-x86_64.tar.gz                       # other Linux (glibc, ALSA)
 nix run github:katzenpost/sloth                               # Nix, or: nix profile install github:katzenpost/sloth
 sudo pkg install alsa-lib && sudo pkg add sloth-0.0.1.pkg     # FreeBSD or HardenedBSD 15, amd64
+doas pkg_add -D unsigned ./sloth-0.0.1-openbsd-8.0-amd64.tgz  # OpenBSD 8.0, amd64
+pkgin install alsa-lib && pkg_add ./sloth-0.0.1-netbsd-11.1-amd64.tgz  # NetBSD 11.1, amd64, as root
 ```
+
+The OpenBSD and NetBSD packages are not signed; check them against `SHA256SUMS`.
 
 You can also build the packages yourself: `makepkg -si` in `packaging/arch/` on Arch, or
 `make install` in `packaging/freebsd/` on FreeBSD. Nix users get a development shell with
-`nix develop`. OpenBSD and NetBSD have source ports, `packaging/openbsd/` and
-`packaging/netbsd/`: copy one into your ports tree or pkgsrc and `make install` there (on NetBSD,
-add `ACCEPTABLE_LICENSES+= gnu-agpl-v3` to `/etc/mk.conf` first; see
-[docs/releasing.md](docs/releasing.md)).
+`nix develop`. The OpenBSD port and NetBSD pkgsrc package, `packaging/openbsd/` and
+`packaging/netbsd/`, build the same way: copy one into your ports tree or pkgsrc and
+`make install` there (on NetBSD, add `ACCEPTABLE_LICENSES+= gnu-agpl-v3` to `/etc/mk.conf`
+first; see [docs/releasing.md](docs/releasing.md)).
 
 Or build it (Rust 1.89 or later; on Linux also the ALSA headers, e.g. `libasound2-dev`):
 

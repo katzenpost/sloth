@@ -34,6 +34,9 @@ sloth does not use semantic versioning. Every release bumps only the last number
    - `sloth-X.Y.Z-1-x86_64.pkg.tar.zst`: for Arch, built with `makepkg` in `archlinux:latest`;
    - `sloth-X.Y.Z.pkg`: for FreeBSD 15 and HardenedBSD 15 amd64, the port built in a FreeBSD
      15.2 VM;
+   - `sloth-X.Y.Z-openbsd-8.0-amd64.tgz`: for OpenBSD 8.0 amd64, the port built in a VM;
+   - `sloth-X.Y.Z-netbsd-11.1-amd64.tgz`: for NetBSD 11.1 amd64, the pkgsrc package built in a
+     VM;
    - `SHA256SUMS` of them all.
 
    Check the release page.
@@ -58,10 +61,12 @@ Tag only after step 2: the workflow publishes nothing if a version above does no
 - Nix needs no release asset: `nix run github:katzenpost/sloth/vX.Y.Z` builds the tag.
 - The FreeBSD package is built on FreeBSD 15.2 amd64 against that quarter's packages; it
   runs on FreeBSD and HardenedBSD 15.
-- OpenBSD and NetBSD get source ports only, `packaging/openbsd` and `packaging/netbsd`:
-  CI builds, installs and runs each in a VM, and the release publishes nothing for them.
-  sloth builds on both: with Reticulum on NetBSD, and without it on OpenBSD, where `Cargo.toml`
-  leaves it out.
+- The OpenBSD and NetBSD packages are built from `packaging/openbsd` and `packaging/netbsd` in
+  OpenBSD 8.0 and NetBSD 11.1 amd64 VMs, and each is for that release only: the OpenBSD one
+  names the exact library versions it was linked to. Neither is signed, so OpenBSD needs
+  `pkg_add -D unsigned`; check them against `SHA256SUMS`. The NetBSD one needs `alsa-lib`
+  installed first (`pkgin install alsa-lib`). sloth has Reticulum on NetBSD, and not on
+  OpenBSD, where `Cargo.toml` leaves it out.
 - The builds are not checked to be reproducible byte for byte.
 - Every git dependency is pinned to a commit, in `Cargo.toml` and `Cargo.lock`, and `cpal-bsd`
   is a path dependency in this tree, so a tag always builds the same sources. Keep it so: give a

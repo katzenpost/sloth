@@ -31,7 +31,8 @@ hushphone and katzenqt.
   `--wire-version`.
 - **Platforms**: built and tested on FreeBSD (sound through OSS); built in CI on Linux, OpenBSD
   (without Reticulum) and NetBSD, otherwise untested. Rust 1.89 or later.
-- **Packages**: a Linux x86_64 binary, a Debian 13 `.deb`, an Arch package and a FreeBSD 15
-  package with each release; a Nix flake; source ports for OpenBSD and NetBSD.
+- **Packages**: a Linux x86_64 binary, a Debian 13 `.deb`, an Arch package and FreeBSD 15,
+  OpenBSD 8.0 and NetBSD 11.1 amd64 packages with each release; a Nix flake; the FreeBSD and
+  OpenBSD ports and the NetBSD pkgsrc package to build yourself.
 
 Not safe to rely on where your safety depends on it.
