@@ -1,8 +1,9 @@
 name: Release
 
-# A tag vX.Y.Z checks that Cargo.toml says X.Y.Z, runs CI, builds the Linux x86_64 release
-# binary, and publishes it, a source tarball of the tag and SHA256SUMS as a GitHub release whose
-# notes are CHANGELOG.md's entry for X.Y.Z. See docs/releasing.md.
+# A tag vX.Y.Z checks that Cargo.toml, CHANGELOG.md, debian/changelog and the PKGBUILD all name
+# X.Y.Z, runs CI and the package builds, builds the Linux x86_64 release binary, and publishes it,
+# a source tarball of the tag, the Debian 13 .deb, the Arch package and SHA256SUMS as a GitHub
+# release whose notes are CHANGELOG.md's entry for X.Y.Z. See docs/releasing.md.
 
 on:
   push:
@@ -23,21 +24,27 @@ jobs:
           git fetch -q --depth=1 origin "$GITHUB_REF"
           git checkout -q FETCH_HEAD
           git log -1 --format='%H %s'
-      - name: Cargo.toml and CHANGELOG.md name the tag's version
+      - name: Everything names the tag's version
         run: |
           v=${GITHUB_REF_NAME#v}
-          grep -qx "version = \"$v\"" Cargo.toml || { echo "::error::Cargo.toml does not say version = \"$v\""; exit 1; }
-          grep -qx "## $v" CHANGELOG.md || { echo "::error::CHANGELOG.md has no '## $v' entry"; exit 1; }
+          fail() { echo "::error::$1"; exit 1; }
+          grep -qx "version = \"$v\"" Cargo.toml || fail "Cargo.toml does not say version = \"$v\""
+          grep -qx "## $v" CHANGELOG.md || fail "CHANGELOG.md has no '## $v' entry"
+          head -1 debian/changelog | grep -qF "sloth ($v-" || fail "debian/changelog's top entry is not sloth ($v-N)"
+          grep -qx "pkgver=$v" packaging/arch/PKGBUILD || fail "packaging/arch/PKGBUILD does not say pkgver=$v"
 
   test:
     needs: version
     uses: ./.github/workflows/ci.yml
 
+  packages:
+    needs: version
+    uses: ./.github/workflows/packages.yml
+
   build:
     needs: test
     runs-on: ubuntu-24.04
     steps:
-      # This repository's objects are SHA-256, which actions/checkout cannot fetch.
       - name: Checkout
         run: |
           git init -q --object-format=sha256 .
@@ -56,27 +63,28 @@ jobs:
           tar -C dist -czf dist/sloth-$v-linux-x86_64.tar.gz sloth-$v-linux-x86_64
           git archive --format=tar.gz --prefix=sloth-$v/ -o dist/sloth-$v.tar.gz HEAD
           awk -v h="## $v" '$0 == h {on = 1; next} on && /^## / {exit} on' CHANGELOG.md > dist/notes.md
-          cd dist && sha256sum sloth-$v-linux-x86_64.tar.gz sloth-$v.tar.gz > SHA256SUMS && cat SHA256SUMS
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
-          name: release
+          name: linux
           path: |
             dist/*.tar.gz
-            dist/SHA256SUMS
             dist/notes.md
 
   publish:
-    needs: build
+    needs: [build, packages]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
         with:
-          name: release
+          path: release
+          merge-multiple: true
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          cd release
+          sha256sum sloth* > SHA256SUMS && cat SHA256SUMS
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "sloth ${GITHUB_REF_NAME#v}" --notes-file notes.md \
-            sloth-*.tar.gz SHA256SUMS
+            sloth* SHA256SUMS

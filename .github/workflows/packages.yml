@@ -1,0 +1,96 @@
+name: Packages
+
+# Builds the Debian 13 .deb, the Arch package and the Nix flake, installs the first two and runs
+# them. A release (release.yml) calls this and publishes the .deb and the Arch package.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  deb:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git build-essential dpkg-dev
+      # This repository's objects are SHA-256, which actions/checkout cannot fetch.
+      - name: Checkout
+        run: |
+          git config --global --add safe.directory '*'
+          git init -q --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          git fetch -q --depth=1 origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+          git log -1 --format='%H %s'
+      - run: apt-get build-dep -y ./
+      # Debian 13's Rust is older than the 1.89 sloth needs.
+      - name: Rust
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - run: dpkg-buildpackage -b -us -uc
+      - name: Install and run it
+        run: |
+          mkdir dist && mv ../sloth_*.deb dist/
+          dpkg-deb --info dist/*.deb && dpkg-deb --contents dist/*.deb
+          apt-get install -y ./dist/sloth_*.deb
+          sloth --help >/dev/null && sloth --list-themes
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: deb
+          path: dist/*.deb
+
+  # x86_64 only: Arch has no official arm64 image. It builds this checkout, not GitHub's tarball
+  # of the tag, so it needs no pinned sha256.
+  arch:
+    runs-on: ubuntu-24.04
+    container: archlinux:latest
+    steps:
+      - run: pacman -Syu --noconfirm --needed base-devel git
+      - name: Checkout
+        run: |
+          git config --global --add safe.directory '*'
+          git init -q --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          git fetch -q --depth=1 origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+          git log -1 --format='%H %s'
+      # makepkg refuses to run as root.
+      - name: Build
+        shell: bash
+        run: |
+          cd packaging/arch
+          . ./PKGBUILD && pacman -S --noconfirm --needed "${depends[@]}" "${makedepends[@]}"
+          git -C ../.. archive --format=tar.gz --prefix=sloth-$pkgver/ -o $PWD/sloth-$pkgver.tar.gz HEAD
+          useradd -m builder && chown -R builder .
+          su builder -c "makepkg --noconfirm --skipchecksums"
+          mkdir ../../dist && cp sloth-$pkgver-$pkgrel-x86_64.pkg.tar.zst ../../dist/
+      - name: Install and run it
+        run: |
+          pacman -U --noconfirm dist/sloth-*.pkg.tar.zst
+          sloth --help >/dev/null && sloth --list-themes
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: arch
+          path: dist/*.pkg.tar.zst
+
+  nix:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          git fetch -q --depth=1 origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+          git log -1 --format='%H %s'
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      # path:, not the git checkout: Nix's git fetcher does not read SHA-256 repositories.
+      - run: nix build -L path:.
+      - run: ./result/bin/sloth --help >/dev/null && ./result/bin/sloth --list-themes
+      - run: nix flake check path:.

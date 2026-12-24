@@ -1,0 +1,28 @@
+Source: sloth
+Section: net
+Priority: optional
+Maintainer: Katzenpost <packages@katzenpost.network>
+# No cargo or rustc: sloth needs Rust 1.89 or later, newer than Debian 13's, so the build uses
+# rustup's stable cargo from PATH (scripts/deb.sh installs it).
+Build-Depends: debhelper-compat (= 13),
+               libasound2-dev,
+               pkg-config
+Standards-Version: 4.7.2
+Homepage: https://github.com/katzenpost/sloth
+Vcs-Browser: https://github.com/katzenpost/sloth
+Vcs-Git: https://github.com/katzenpost/sloth.git
+Rules-Requires-Root: no
+
+Package: sloth
+Architecture: any
+Depends: ${shlibs:Depends},
+         ${misc:Depends}
+Description: private group chat for the terminal, over the Katzenpost mixnet
+ sloth is a terminal group chat client for Pigeonhole's katzenqt1 groups, the
+ same groups hushphone and katzenqt use. Messages travel over the Katzenpost
+ mixnet, through a running Katzenpost client daemon (kpclientd), or over a
+ Reticulum mesh to a Pigeonhole replica.
+ .
+ It sends text, files, pictures, voice clips and polls, shows pictures inline
+ in terminals with the kitty graphics protocol, and keeps its chats on disk
+ encrypted under a key wrapped by a passphrase.

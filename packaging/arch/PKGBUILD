@@ -1,0 +1,35 @@
+# Maintainer: Katzenpost <packages@katzenpost.network>
+pkgname=sloth
+pkgver=0.0.1
+pkgrel=1
+pkgdesc='A private group chat for the terminal, over the Katzenpost mixnet or a Reticulum mesh'
+arch=('x86_64' 'aarch64')
+url='https://github.com/katzenpost/sloth'
+license=('AGPL-3.0-only')
+depends=('alsa-lib' 'gcc-libs' 'glibc')
+makedepends=('cargo' 'pkgconf')
+# makepkg's -flto turns highctidh's C objects into GCC bitcode that rustc's lld cannot link.
+options=('!lto' '!debug')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+# GitHub's archive of the tag exists only once the tag does: pinned after each release (see
+# docs/releasing.md). Until then, makepkg -si here takes the tarball unchecked.
+sha256sums=('SKIP')
+
+prepare() {
+  cd "$pkgname-$pkgver"
+  export RUSTUP_TOOLCHAIN=stable
+  cargo fetch --locked --target "$(rustc --print host-tuple)"
+}
+
+build() {
+  cd "$pkgname-$pkgver"
+  export RUSTUP_TOOLCHAIN=stable
+  export CARGO_TARGET_DIR=target
+  cargo build --frozen --release
+}
+
+package() {
+  cd "$pkgname-$pkgver"
+  install -Dm755 target/release/sloth -t "$pkgdir/usr/bin"
+  install -Dm644 README.md CHANGELOG.md -t "$pkgdir/usr/share/doc/$pkgname"
+}

@@ -1,0 +1,9 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: sloth
+Upstream-Contact: Katzenpost <packages@katzenpost.network>
+Source: https://github.com/katzenpost/sloth
+
+Files: *
+Copyright: The Katzenpost Authors
+License: AGPL-3.0-only
+
