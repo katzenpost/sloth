@@ -17,6 +17,9 @@ USE_TOOLS+=	pkg-config
 
 INSTALLATION_DIRS=	share/doc/sloth
 
+# rustc links without pkgsrc's wrappers, so the run path to libasound is given here.
+RUSTFLAGS+=	-C link-arg=${COMPILER_RPATH_FLAG}${BUILDLINK_PREFIX.alsa-lib}/lib
+
 # cargo-depends.mk adds the git sources' archives to DISTFILES before cargo.mk would set its
 # default, so the source tarball is named here.
 DISTFILES=	${DEFAULT_DISTFILES}
