@@ -152,6 +152,9 @@ mod imp {
         // Files: the sealed state, its cache, received files, files to send, ALSA's
         // configuration and plugins.
         libc::SYS_openat,
+        // pigeonhole_protocols' state directory: openat2 with RESOLVE_BENEATH and
+        // RESOLVE_NO_SYMLINKS, which it will not do without.
+        libc::SYS_openat2,
         libc::SYS_newfstatat,
         libc::SYS_fstat,
         libc::SYS_statx,
