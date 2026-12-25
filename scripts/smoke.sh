@@ -32,7 +32,15 @@ fail() {
 		# Once more, traced: the last system calls before a sandbox killed it.
 		SMOKE_TRACED=1 sed -i "s|^TERM=|ktrace -i -f $dir/ktrace.out env TERM=|" "$dir/run.sh"
 		SMOKE_TRACED=1 tmux_run
-		kdump -f "$dir/ktrace.out" 2>/dev/null | grep -v -e ' GIO ' -e '  "' | tail -n 60 >&2 || true
+		kdump -f "$dir/ktrace.out" 2>/dev/null | grep -v -e ' GIO ' -e '  "' |
+			grep -B 40 -e SIGABRT -e pledge | head -n 120 >&2 || true
+		# The core of the first start, and where it stopped.
+		core=$(find / -xdev -name 'sloth*.core' -newer "$dir/pass" 2>/dev/null | head -n 1)
+		if [ -n "$core" ] && command -v lldb >/dev/null; then
+			lldb -b -c "$core" -o 'bt all' "$sloth" 2>&1 | head -n 120 >&2 || true
+		else
+			echo "core: ${core:-none}; lldb: $(command -v lldb || echo none)" >&2
+		fi
 	fi
 	ls -la ./*.core "$dir"/*.core 2>/dev/null >&2 || true
 	exit 1
