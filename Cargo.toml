@@ -15,7 +15,7 @@ ratatui-image = { version = "12", default-features = false, features = ["crosste
 # for ratatui 0.30.
 ratatui-textarea = "0.9"
 # The same revisions hushphone 0.3.7 builds on, so that there is one ThinClient type.
-pigeonhole_protocols = { git = "https://github.com/katzenpost/pigeonhole_protocols", rev = "9c72d0b571aa0a98fe3ce016de374d0375d32e0f" }
+pigeonhole_protocols = { git = "https://github.com/katzenpost/pigeonhole_protocols", rev = "74cf02de0e0a6acdd395eb48fbc20a7fd060c117" }
 katzenpost_thin_client = { git = "https://github.com/katzenpost/thin_client", rev = "bf75ce90be11b4eff9b34970e2caec348310cd2c" }
 rustic_audio = { git = "https://github.com/katzenpost/rustic_audio", rev = "5d0505b02708f63ba24c0d5f00c2b16124249228" }
 # The speaker and microphone for vouchers by sound and for sound files: the cpal rustic_audio uses.
@@ -52,7 +52,7 @@ toml = { version = "0.8", default-features = false, features = ["parse"] }
 # The Rust Reticulum, but not on OpenBSD: reticulum-ip-iface sets TCP keepalive's interval and
 # count, which OpenBSD has no per-socket options for.
 [target.'cfg(not(target_os = "openbsd"))'.dependencies]
-pigeonhole_protocols = { git = "https://github.com/katzenpost/pigeonhole_protocols", rev = "9c72d0b571aa0a98fe3ce016de374d0375d32e0f", features = ["reticulum-rs"] }
+pigeonhole_protocols = { git = "https://github.com/katzenpost/pigeonhole_protocols", rev = "74cf02de0e0a6acdd395eb48fbc20a7fd060c117", features = ["reticulum-rs"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 seccompiler = "0.5"

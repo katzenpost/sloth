@@ -30,8 +30,11 @@ fail() {
 	{ dmesg; cat /var/log/messages; } 2>/dev/null | grep -i -e pledge -e unveil | tail -n 8 >&2 || true
 	if [ -f "$dir/ktrace.out" ]; then
 		# What sloth did last before the abort: the call a sandbox refused is the last one.
-		kdump -f "$dir/ktrace.out" 2>/dev/null | grep -E '^ *[0-9]+ +sloth ' |
-			grep -B 30 -E 'PLDG|SIG(ABRT|SEGV|BUS|ILL)' | head -n 80 >&2 || true
+		kdump -f "$dir/ktrace.out" 2>/dev/null | grep -E '^ *[0-9]+ +sloth ' >"$dir/kdump" || true
+		echo "--- delivered signals and pledge violations:" >&2
+		grep -B 20 -A 2 -E ' (PSIG|PLDG) ' "$dir/kdump" | tail -n 60 >&2 || true
+		echo "--- sloth's last calls:" >&2
+		tail -n 40 "$dir/kdump" >&2
 	fi
 	ls -la ./*.core "$dir"/*.core 2>/dev/null >&2 || true
 	exit 1

@@ -12,7 +12,7 @@
 //!   PipeWire) and, unless `--memory` or `--sim`, IPv4 and IPv6. Anything else fails with ENOSYS.
 //! - **OpenBSD**: `unveil` to the state, cache and received-files directories (read, write,
 //!   create), the home directory (read, for files to send), the terminal, sndio, time zones and
-//!   the resolver's files; then `pledge("stdio rpath wpath cpath flock tty unix audio")`, plus
+//!   the resolver's files; then `pledge("stdio rpath wpath cpath fattr flock tty unix audio")`, plus
 //!   `inet dns` when the transport is reached by TCP.
 //! - **FreeBSD** (and HardenedBSD): Capsicum. The state, cache and received-files directories
 //!   and the home directory are held open ([`crate::held`]), the sound device too
@@ -314,7 +314,7 @@ mod imp {
         }
         unveil(Path::new("/dev/audio0"), "rw")?;
         unveil(Path::new("/dev/audioctl0"), "rw")?;
-        let mut promises = String::from("stdio rpath wpath cpath flock tty unix audio");
+        let mut promises = String::from("stdio rpath wpath cpath fattr flock tty unix audio");
         if p.inet {
             unveil(Path::new("/etc/resolv.conf"), "r")?;
             unveil(Path::new("/etc/hosts"), "r")?;

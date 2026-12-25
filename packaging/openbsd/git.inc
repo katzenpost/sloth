@@ -6,6 +6,6 @@ DISTFILES.gh +=	cpal-fd3b945bffcaa493fa7cb5ceddf9db1f9330fd30.tar.gz{RustAudio/c
 DISTFILES.gh +=	ggwave-rs-444a3cdaf75769f4ac245e1f903f0a5346ab9ab6.tar.gz{katzenpost/ggwave-rs/archive/444a3cdaf75769f4ac245e1f903f0a5346ab9ab6.tar.gz}
 DISTFILES.gh +=	highctidh-rs-feae6de91536f345f55afbf33122b6f43b060378.tar.gz{katzenpost/highctidh-rs/archive/feae6de91536f345f55afbf33122b6f43b060378.tar.gz}
 DISTFILES.gh +=	hpqc-78696ceb9c7ebdb2b431b9c9a282c0db312518f2.tar.gz{katzenpost/hpqc/archive/78696ceb9c7ebdb2b431b9c9a282c0db312518f2.tar.gz}
-DISTFILES.gh +=	pigeonhole_protocols-9c72d0b571aa0a98fe3ce016de374d0375d32e0f.tar.gz{katzenpost/pigeonhole_protocols/archive/9c72d0b571aa0a98fe3ce016de374d0375d32e0f.tar.gz}
+DISTFILES.gh +=	pigeonhole_protocols-74cf02de0e0a6acdd395eb48fbc20a7fd060c117.tar.gz{katzenpost/pigeonhole_protocols/archive/74cf02de0e0a6acdd395eb48fbc20a7fd060c117.tar.gz}
 DISTFILES.gh +=	rustic_audio-5d0505b02708f63ba24c0d5f00c2b16124249228.tar.gz{katzenpost/rustic_audio/archive/5d0505b02708f63ba24c0d5f00c2b16124249228.tar.gz}
 DISTFILES.gh +=	thin_client-bf75ce90be11b4eff9b34970e2caec348310cd2c.tar.gz{katzenpost/thin_client/archive/bf75ce90be11b4eff9b34970e2caec348310cd2c.tar.gz}

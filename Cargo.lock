@@ -2673,7 +2673,7 @@ dependencies = [
 [[package]]
 name = "pigeonhole_protocols"
 version = "0.1.0"
-source = "git+https://github.com/katzenpost/pigeonhole_protocols?rev=9c72d0b571aa0a98fe3ce016de374d0375d32e0f#9c72d0b571aa0a98fe3ce016de374d0375d32e0f"
+source = "git+https://github.com/katzenpost/pigeonhole_protocols?rev=74cf02de0e0a6acdd395eb48fbc20a7fd060c117#74cf02de0e0a6acdd395eb48fbc20a7fd060c117"
 dependencies = [
  "base64",
  "blake2",

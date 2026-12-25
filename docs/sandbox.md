@@ -66,7 +66,7 @@ filter does not look at paths: seccomp cannot. The AppArmor profile in the Debia
 - sndio's `/tmp/sndio`, `~/.sndio` and `/dev/audio0`;
 - for TCP transports, `/etc/resolv.conf`, `/etc/hosts` and `/etc/services`.
 
-Then it pledges `stdio rpath wpath cpath flock tty unix audio`, adding `inet dns` when the
+Then it pledges `stdio rpath wpath cpath fattr flock tty unix audio`, adding `inet dns` when the
 transport is reached by TCP. A file outside the home directory cannot be sent.
 
 ## FreeBSD (and HardenedBSD): Capsicum
