@@ -69,6 +69,14 @@ filter does not look at paths: seccomp cannot. The AppArmor profile in the Debia
 Then it pledges `stdio rpath wpath cpath fattr flock tty unix audio`, adding `inet dns` when the
 transport is reached by TCP. A file outside the home directory cannot be sent.
 
+No promise allows `mlock` or `munlock`. memsec, which pigeonhole_protocols and rustic_audio
+keep secrets in, locks memory as it allocates and unlocks it as it frees. A pledged process that
+makes either call is killed: sloth was, as it quit (`PLDG munlock`, then SIGABRT, in CI's
+ktrace). So sloth defines the two C symbols itself on OpenBSD. Before the pledge they are
+libc's. After it, `mlock` fails with EPERM, which memsec takes as memory not locked, and
+`munlock` does nothing. Keeping secrets out of swap is then left to OpenBSD, which encrypts
+swap by default.
+
 ## FreeBSD (and HardenedBSD): Capsicum
 
 In capability mode (`cap_enter`) the kernel reaches no file by path, from the working

@@ -326,11 +326,86 @@ mod imp {
             return Err(format!("unveil: {}", std::io::Error::last_os_error()));
         }
         let c = CString::new(promises).expect("no NUL");
+        memory::resolve();
         // SAFETY: a NUL-terminated string, and no promises for an exec, which there is none of.
         if unsafe { libc::pledge(c.as_ptr(), std::ptr::null()) } != 0 {
             return Err(format!("pledge: {}", std::io::Error::last_os_error()));
         }
+        memory::PLEDGED.store(true, std::sync::atomic::Ordering::Relaxed);
         Ok(())
+    }
+
+    /// `mlock` and `munlock` for all of sloth, which no pledge promise allows: memsec (in
+    /// pigeonhole_protocols and rustic_audio) locks secret memory as it allocates it and unlocks
+    /// it as it frees it, and a pledged process that calls either is killed. sloth defines the
+    /// two C symbols, which the Rust code linked into it calls in place of libc's. Before the
+    /// pledge they are libc's; after it, `mlock` fails with EPERM, which memsec takes as memory
+    /// not locked, and `munlock` does nothing, leaving what was locked before locked until the
+    /// process ends. Keeping secrets out of swap is then left to OpenBSD, which encrypts swap.
+    mod memory {
+        use std::ffi::{c_int, c_void};
+        use std::sync::OnceLock;
+        use std::sync::atomic::{AtomicBool, Ordering};
+
+        pub static PLEDGED: AtomicBool = AtomicBool::new(false);
+
+        type Lock = unsafe extern "C" fn(*const c_void, usize) -> c_int;
+        static REAL: OnceLock<(Option<Lock>, Option<Lock>)> = OnceLock::new();
+
+        /// libc's two, found once, before the pledge.
+        pub fn resolve() {
+            REAL.get_or_init(|| {
+                let find = |name: &std::ffi::CStr| {
+                    // SAFETY: looking up a symbol of libc's by name; a non-null answer is that
+                    // function, of this type.
+                    let p = unsafe { libc::dlsym(libc::RTLD_NEXT, name.as_ptr()) };
+                    (!p.is_null()).then(|| unsafe { std::mem::transmute::<*mut c_void, Lock>(p) })
+                };
+                (find(c"mlock"), find(c"munlock"))
+            });
+        }
+
+        fn fail(e: c_int) -> c_int {
+            // SAFETY: errno is this thread's.
+            unsafe { *libc::__errno() = e };
+            -1
+        }
+
+        /// `mlock(2)`: see the module.
+        ///
+        /// # Safety
+        ///
+        /// As `mlock(2)`.
+        #[unsafe(no_mangle)]
+        pub unsafe extern "C" fn mlock(addr: *const c_void, len: usize) -> c_int {
+            if PLEDGED.load(Ordering::Relaxed) {
+                return fail(libc::EPERM);
+            }
+            resolve();
+            match REAL.get().and_then(|r| r.0) {
+                // SAFETY: libc's mlock, with the caller's arguments.
+                Some(f) => unsafe { f(addr, len) },
+                None => fail(libc::ENOSYS),
+            }
+        }
+
+        /// `munlock(2)`: see the module.
+        ///
+        /// # Safety
+        ///
+        /// As `munlock(2)`.
+        #[unsafe(no_mangle)]
+        pub unsafe extern "C" fn munlock(addr: *const c_void, len: usize) -> c_int {
+            if PLEDGED.load(Ordering::Relaxed) {
+                return 0;
+            }
+            resolve();
+            match REAL.get().and_then(|r| r.1) {
+                // SAFETY: libc's munlock, with the caller's arguments.
+                Some(f) => unsafe { f(addr, len) },
+                None => fail(libc::ENOSYS),
+            }
+        }
     }
 }
 
