@@ -1,2 +1,15 @@
 /target
 /interop/hushphone/target
+/debian/cargo-home
+/debian/sloth
+/debian/.debhelper
+/debian/files
+/debian/*.substvars
+/debian/debhelper-build-stamp
+/packaging/arch/src
+/packaging/arch/pkg
+/packaging/arch/*.tar.gz
+/packaging/arch/*.pkg.tar.zst
+/result
+/dist
+/packaging/freebsd/work

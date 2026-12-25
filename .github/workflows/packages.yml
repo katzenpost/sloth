@@ -1,0 +1,292 @@
+name: Packages
+
+# Builds the Debian 13 .deb, the Arch package, the FreeBSD, OpenBSD and NetBSD ports and the Nix
+# flake, installs and runs each. A release (release.yml) calls this and publishes the .deb, the
+# Arch package and the FreeBSD, OpenBSD and NetBSD packages.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  deb:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git build-essential dpkg-dev
+      # This repository's objects are SHA-256, which actions/checkout cannot fetch.
+      - name: Checkout
+        run: |
+          git config --global --add safe.directory '*'
+          git init -q --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          git fetch -q --depth=1 origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+          git log -1 --format='%H %s'
+      - run: apt-get build-dep -y ./
+      # Debian 13's Rust is older than the 1.89 sloth needs.
+      - name: Rust
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - run: dpkg-buildpackage -b -us -uc
+      - name: Install and run it
+        run: |
+          mkdir dist && mv ../sloth_*.deb dist/
+          dpkg-deb --info dist/*.deb && dpkg-deb --contents dist/*.deb
+          apt-get install -y ./dist/sloth_*.deb
+          sloth --help >/dev/null && sloth --list-themes
+          sh packaging/check-hardening.sh -b target /usr/bin/sloth
+          sh scripts/smoke.sh /usr/bin/sloth /tmp/smoke
+      # A container cannot load an AppArmor profile, so here the package's is checked for being
+      # there, parsing, and being loaded on install and removed on purge; ci.yml enforces it.
+      - name: AppArmor profile
+        run: |
+          apt-get install -y --no-install-recommends apparmor
+          test -f /etc/apparmor.d/usr.bin.sloth
+          apparmor_parser -Q -T -K /etc/apparmor.d/usr.bin.sloth && echo "the profile parses"
+          dpkg-deb -e dist/sloth_*.deb ctl
+          grep -q 'apparmor_parser' ctl/postinst && grep -q 'usr.bin.sloth' ctl/postinst
+          grep -q 'usr.bin.sloth' ctl/postrm
+          echo "postinst loads it and postrm removes it on purge"
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: deb
+          path: dist/*.deb
+
+  # x86_64 only: Arch has no official arm64 image. It builds this checkout, not GitHub's tarball
+  # of the tag, so it needs no pinned sha256.
+  arch:
+    runs-on: ubuntu-24.04
+    container: archlinux:latest
+    steps:
+      - run: pacman -Syu --noconfirm --needed base-devel git
+      - name: Checkout
+        run: |
+          git config --global --add safe.directory '*'
+          git init -q --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          git fetch -q --depth=1 origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+          git log -1 --format='%H %s'
+      # makepkg refuses to run as root.
+      - name: Build
+        shell: bash
+        run: |
+          cd packaging/arch
+          . ./PKGBUILD && pacman -S --noconfirm --needed "${depends[@]}" "${makedepends[@]}"
+          git -C ../.. archive --format=tar.gz --prefix=sloth-$pkgver/ -o $PWD/sloth-$pkgver.tar.gz HEAD
+          useradd -m builder && chown -R builder .
+          su builder -c "makepkg --noconfirm --skipchecksums"
+          mkdir ../../dist && cp sloth-$pkgver-$pkgrel-x86_64.pkg.tar.zst ../../dist/
+      - name: Install and run it
+        run: |
+          pacman -U --noconfirm dist/sloth-*.pkg.tar.zst
+          sloth --help >/dev/null && sloth --list-themes
+          sh packaging/check-hardening.sh -b packaging/arch/src /usr/bin/sloth
+          sh scripts/smoke.sh /usr/bin/sloth /tmp/smoke
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: arch
+          path: dist/*.pkg.tar.zst
+
+  # The port in packaging/freebsd, in a FreeBSD 15.2 VM. Its distinfo names the release tarball,
+  # which exists only once the tag does, so this builds the same tarball from the checkout and
+  # puts its checksum in distinfo's place; every crate's checksum is still checked.
+  freebsd:
+    runs-on: ubuntu-24.04
+    # A hang (an interactive prompt, a test that waits) fails the job rather than running on.
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          git fetch -q --depth=1 origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+          git log -1 --format='%H %s'
+      - name: Source tarball
+        run: |
+          v=$(sed -n 's/^DISTVERSION=[[:space:]]*//p' packaging/freebsd/Makefile)
+          mkdir distfiles
+          git archive --format=tar.gz --prefix=sloth-$v/ -o distfiles/sloth-$v.tar.gz HEAD
+      - uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915 # v1.6.1
+        with:
+          release: "15.2"
+          mem: 8192
+          usesh: true
+          copyback: true
+          prepare: |
+            pkg install -y git rust pkgconf alsa-lib
+            # The quarterly branch, as FreeBSD's packages are.
+            q=$(date -u +%Y)Q$(( ($(date -u +%m | sed 's/^0//') + 2) / 3 ))
+            git clone -q --depth 1 -b $q https://git.FreeBSD.org/ports.git /usr/ports
+          run: |
+            set -e
+            top=$PWD
+            cd packaging/freebsd
+            v=$(make -V DISTVERSION)
+            f=sloth-$v.tar.gz
+            sed -i '' -e "s|^SHA256 ($f) = .*|SHA256 ($f) = $(sha256 -q $top/distfiles/$f)|" \
+              -e "s|^SIZE ($f) = .*|SIZE ($f) = $(stat -f %z $top/distfiles/$f)|" distinfo
+            mkdir -p $top/pkg/All
+            make BATCH=yes DISTDIR=$top/distfiles PACKAGES=$top/pkg package
+            mkdir -p $top/dist && cp $top/pkg/All/sloth-$v.pkg $top/dist/
+            pkg add $top/dist/sloth-$v.pkg
+            sloth --help >/dev/null && sloth --list-themes
+            pkg info -l sloth
+            sh $top/packaging/check-hardening.sh -b $(make -V WRKDIR) /usr/local/bin/sloth
+            sh $top/scripts/smoke.sh /usr/local/bin/sloth /tmp/smoke
+            # The tests, the sandbox test in capability mode among them, as the port builds them.
+            make BATCH=yes DISTDIR=$top/distfiles PACKAGES=$top/pkg test
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: freebsd
+          path: dist/*.pkg
+
+  # The port in packaging/openbsd, in an OpenBSD 8.0 VM. Its distinfo names the release tarball,
+  # so this builds that from the checkout as above. Its package keeps the name the ports tree
+  # gives it, sloth-X.Y.Z.tgz: pkg_add refuses one renamed. It is for OpenBSD 8.0 amd64, which
+  # its WANTLIB versions tie it to.
+  openbsd:
+    runs-on: ubuntu-24.04
+    # A hang (an interactive prompt, a test that waits) fails the job rather than running on.
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          git fetch -q --depth=1 origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+          git log -1 --format='%H %s'
+      - name: Source tarball
+        run: |
+          v=$(sed -n 's/^V =[[:space:]]*//p' packaging/openbsd/Makefile)
+          f=sloth-$v.tar.gz
+          mkdir distfiles
+          git archive --format=tar.gz --prefix=sloth-$v/ -o distfiles/$f HEAD
+          sed -i -e "s|^SHA256 ($f) = .*|SHA256 ($f) = $(openssl dgst -sha256 -binary distfiles/$f | openssl base64)|" \
+            -e "s|^SIZE ($f) = .*|SIZE ($f) = $(stat -c %s distfiles/$f)|" packaging/openbsd/distinfo
+      - uses: vmactions/openbsd-vm@f1ca8bc8ecc5b6ef7218e5b914836e067e1546d3 # v1.4.9
+        with:
+          release: "8.0"
+          mem: 8192
+          usesh: true
+          copyback: true
+          prepare: |
+            pkg_add -I rust cargo-generate-vendor
+            ftp -o - https://cdn.openbsd.org/pub/OpenBSD/$(uname -r)/ports.tar.gz | tar -xzf - -C /usr
+          run: |
+            set -e
+            top=$PWD
+            mkdir -p /usr/ports/mystuff/net /usr/ports/distfiles
+            cp -R packaging/openbsd /usr/ports/mystuff/net/sloth
+            cp distfiles/sloth-*.tar.gz /usr/ports/distfiles/
+            cd /usr/ports/mystuff/net/sloth
+            make build
+            make port-lib-depends-check
+            make install
+            sloth --help >/dev/null && sloth --list-themes
+            v=$(make show=V)
+            mkdir -p $top/dist
+            cp $(find /usr/ports/packages -name sloth-$v.tgz | head -1) $top/dist/
+            pkg_delete sloth
+            pkg_add -D unsigned $top/dist/sloth-$v.tgz
+            sloth --help >/dev/null && sloth --list-themes
+            pkg_info -L sloth
+            # -n: OpenBSD's sloth has no C built through cc. highctidh, the only such C, comes with
+            # the Reticulum, which OpenBSD's leaves out.
+            sh $top/packaging/check-hardening.sh -n /usr/local/bin/sloth
+            sh $top/scripts/smoke.sh /usr/local/bin/sloth /tmp/smoke
+            # The tests, the sim tests in the sandbox among them, as the port builds them.
+            make test
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: openbsd
+          path: dist/*.tgz
+
+  # The package in packaging/netbsd, in a NetBSD 11.1 VM. Its binary package is named for NetBSD
+  # 11.1 amd64 and installed again from that name.
+  netbsd:
+    runs-on: ubuntu-24.04
+    # A hang (an interactive prompt, a test that waits) fails the job rather than running on.
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          git fetch -q --depth=1 origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+          git log -1 --format='%H %s'
+      - name: Source tarball
+        run: |
+          v=$(sed -n 's/^DISTNAME=[[:space:]]*sloth-//p' packaging/netbsd/Makefile)
+          f=sloth-$v.tar.gz
+          mkdir distfiles
+          git archive --format=tar.gz --prefix=sloth-$v/ -o distfiles/$f HEAD
+          sed -i -e "s|^BLAKE2s ($f) = .*|BLAKE2s ($f) = $(openssl dgst -blake2s256 -r distfiles/$f | cut -d' ' -f1)|" \
+            -e "s|^SHA512 ($f) = .*|SHA512 ($f) = $(openssl dgst -sha512 -r distfiles/$f | cut -d' ' -f1)|" \
+            -e "s|^Size ($f) = .*|Size ($f) = $(stat -c %s distfiles/$f) bytes|" packaging/netbsd/distinfo
+      - uses: vmactions/netbsd-vm@5957cf330aef2e6ddc63c604364c99ce2e02b91d # v1.5.3
+        with:
+          release: "11.1"
+          mem: 8192
+          usesh: true
+          copyback: true
+          prepare: |
+            export PATH=$PATH:/usr/pkg/bin:/usr/pkg/sbin
+            command -v pkgin || PKG_PATH=https://cdn.NetBSD.org/pub/pkgsrc/packages/NetBSD/$(uname -p)/$(uname -r)/All pkg_add pkgin
+            pkgin -y install rust pkgconf alsa-lib digest
+            # pkgsrc builds nothing under the AGPL unless told it may.
+            echo "ACCEPTABLE_LICENSES+= gnu-agpl-v3" >> /etc/mk.conf
+            ftp -o - https://cdn.netbsd.org/pub/pkgsrc/stable/pkgsrc.tar.gz | tar -xzf - -C /usr
+          run: |
+            set -e
+            export PATH=$PATH:/usr/pkg/bin:/usr/pkg/sbin
+            mkdir -p /usr/pkgsrc/chat/sloth /usr/pkgsrc/distfiles
+            cp -R packaging/netbsd/. /usr/pkgsrc/chat/sloth/
+            cp distfiles/sloth-*.tar.gz /usr/pkgsrc/distfiles/
+            top=$PWD
+            cd /usr/pkgsrc/chat/sloth
+            make install
+            sloth --help >/dev/null && sloth --list-themes
+            make package
+            v=$(make show-var VARNAME=PKGVERSION)
+            mkdir -p $top/dist
+            cp $(make show-var VARNAME=PKGFILE) $top/dist/sloth-$v-netbsd-$(uname -r)-$(uname -m).tgz
+            pkg_delete sloth
+            pkg_add $top/dist/sloth-$v-netbsd-*.tgz
+            sloth --help >/dev/null && sloth --list-themes
+            pkg_info -L sloth
+            sh $top/packaging/check-hardening.sh -b $(make show-var VARNAME=WRKDIR) /usr/pkg/bin/sloth
+            sh $top/scripts/smoke.sh /usr/pkg/bin/sloth /tmp/smoke
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: netbsd
+          path: dist/*.tgz
+
+  nix:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          git fetch -q --depth=1 origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+          git log -1 --format='%H %s'
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      # path:, not the git checkout: Nix's git fetcher does not read SHA-256 repositories.
+      - run: nix build -L path:.
+      - run: ./result/bin/sloth --help >/dev/null && ./result/bin/sloth --list-themes
+      # The flake's postBuild has checked highctidh's CFLAGS inside the build.
+      - run: sh packaging/check-hardening.sh "$(readlink -f result)/bin/sloth"
+      - run: sh scripts/smoke.sh "$(readlink -f result)/bin/sloth" "$RUNNER_TEMP/smoke"
+      - run: nix flake check path:.

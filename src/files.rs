@@ -36,14 +36,7 @@ fn create_fresh(dir: &Path, name: &str) -> std::io::Result<(std::fs::File, PathB
     for n in 1.. {
         let candidate = if n == 1 { name.to_string() } else { format!("{stem} ({n}){ext}") };
         let path = dir.join(&candidate);
-        let mut o = std::fs::OpenOptions::new();
-        o.write(true).create_new(true);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            o.mode(0o600);
-        }
-        match o.open(&path) {
+        match crate::held::create_new(&path) {
             Ok(f) => return Ok((f, path)),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
             Err(e) => return Err(e),
@@ -66,7 +59,7 @@ pub fn expand(path: &str) -> PathBuf {
 pub fn pick(path: &str) -> Result<Picked, String> {
     use std::io::Read;
     let p = expand(path.trim());
-    let f = std::fs::File::open(&p).map_err(|e| format!("Can't read {}: {e}", p.display()))?;
+    let f = crate::held::open(&p).map_err(|e| format!("Can't read {}: {e}", p.display()))?;
     let meta = f.metadata().map_err(|e| e.to_string())?;
     if !meta.is_file() {
         return Err(format!("{} is not a regular file.", p.display()));
@@ -88,7 +81,7 @@ pub fn pick(path: &str) -> Result<Picked, String> {
 pub fn save(dir: &Path, name: &str, bytes: &[u8]) -> Result<PathBuf, String> {
     use std::io::Write;
     let received = dir.join(RECEIVED);
-    std::fs::create_dir_all(&received).map_err(|e| e.to_string())?;
+    crate::held::create_dir_all(&received).map_err(|e| e.to_string())?;
     let (mut f, path) = create_fresh(&received, &file_name(name)).map_err(|e| e.to_string())?;
     f.write_all(bytes).and_then(|()| f.sync_all()).map_err(|e| e.to_string())?;
     Ok(path)
@@ -102,15 +95,14 @@ pub fn complete(typed: &str) -> (String, Vec<String>) {
         None => ("", typed),
     };
     let dir = if dir_part.is_empty() { PathBuf::from(".") } else { expand(dir_part) };
-    let Ok(rd) = std::fs::read_dir(&dir) else { return (typed.to_string(), Vec::new()) };
+    let Ok(rd) = crate::held::read_dir(&dir) else { return (typed.to_string(), Vec::new()) };
     let mut names: Vec<String> = rd
-        .flatten()
-        .filter_map(|e| {
-            let n = e.file_name().into_string().ok()?;
+        .into_iter()
+        .filter_map(|(n, is_dir)| {
             if !n.starts_with(stem) || (n.starts_with('.') && !stem.starts_with('.')) {
                 return None;
             }
-            Some(if e.path().is_dir() { format!("{n}/") } else { n })
+            Some(if is_dir { format!("{n}/") } else { n })
         })
         .collect();
     names.sort();

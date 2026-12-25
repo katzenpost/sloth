@@ -3,8 +3,8 @@
 A private group chat for the terminal.
 
 [![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue)](LICENSE)
-![Version 0.1.0](https://img.shields.io/badge/version-0.1.0-orange)
-![Platforms: FreeBSD, Linux, OpenBSD](https://img.shields.io/badge/platforms-FreeBSD%20%7C%20Linux%20%7C%20OpenBSD-lightgrey)
+![Version 0.0.1](https://img.shields.io/badge/version-0.0.1-orange)
+![Platforms: FreeBSD, Linux, NetBSD, OpenBSD](https://img.shields.io/badge/platforms-FreeBSD%20%7C%20Linux%20%7C%20NetBSD%20%7C%20OpenBSD-lightgrey)
 ![Rust 1.89+](https://img.shields.io/badge/rust-1.89%2B-informational)
 
 ![sloth: groups on the left, a conversation with a picture, a voice clip, a file and a poll](docs/screenshot.png)
@@ -19,7 +19,31 @@ accepts.
 
 ## Quick start
 
-Build it (Rust 1.89 or later; on Linux also the ALSA headers, e.g. `libasound2-dev`):
+Install a release from [Releases](https://github.com/katzenpost/sloth/releases):
+
+```bash
+sudo apt install ./sloth_0.0.1-1_amd64.deb                    # Debian 13 (trixie)
+sudo pacman -U sloth-0.0.1-1-x86_64.pkg.tar.zst               # Arch
+tar xzf sloth-0.0.1-linux-x86_64.tar.gz                       # other Linux (glibc, ALSA)
+nix run github:katzenpost/sloth                               # Nix, or: nix profile install github:katzenpost/sloth
+sudo pkg install alsa-lib && sudo pkg add sloth-0.0.1.pkg     # FreeBSD or HardenedBSD 15, amd64
+doas pkg_add -D unsigned ./sloth-0.0.1.tgz                     # OpenBSD 8.0, amd64
+pkgin install alsa-lib && pkg_add ./sloth-0.0.1-netbsd-11.1-amd64.tgz  # NetBSD 11.1, amd64, as root
+```
+
+The OpenBSD and NetBSD packages are not signed; check them against `SHA256SUMS`. Each
+release's tag has a digest of its files and history in its name, `vX.Y.Z+b3-<digest>`, which
+the announcement of the release gives in full: `git bolt check` on it, in a clone, checks that
+you have the sources released (see [docs/releasing.md](docs/releasing.md#verifying-a-release)).
+
+You can also build the packages yourself: `makepkg -si` in `packaging/arch/` on Arch, or
+`make install` in `packaging/freebsd/` on FreeBSD. Nix users get a development shell with
+`nix develop`. The OpenBSD port and NetBSD pkgsrc package, `packaging/openbsd/` and
+`packaging/netbsd/`, build the same way: copy one into your ports tree or pkgsrc and
+`make install` there (on NetBSD, add `ACCEPTABLE_LICENSES+= gnu-agpl-v3` to `/etc/mk.conf`
+first; see [docs/releasing.md](docs/releasing.md)).
+
+Or build it (Rust 1.89 or later; on Linux also the ALSA headers, e.g. `libasound2-dev`):
 
 ```bash
 git clone https://github.com/katzenpost/sloth
@@ -148,7 +172,18 @@ in [hushphone](https://github.com/katzenpost/hushphone) and katzenqt. See
   message you send, so staying quiet reveals nothing, even whether you are online.
 - **Anyone you add** reads everything said in the group. Names are chosen by each member, not
   verified.
-- sloth is version 0.1.0. Do not rely on it where your safety depends on it.
+- **In a sandbox**, once it is up:
+  - on Linux, a seccomp filter: no running programs, no new processes, only the sockets it
+    needs;
+  - on OpenBSD, `pledge` and `unveil`: only its own directories, and your home directory to
+    read files to send from.
+  - on FreeBSD and HardenedBSD, Capsicum: no file but in its own directories and your home
+    directory, no connection but to its transport.
+  - NetBSD has none. The Debian package also has an AppArmor profile. See
+    [docs/sandbox.md](docs/sandbox.md).
+- **Hardened builds**: PIE, full RELRO, a non-executable stack, and its C code built with stack
+  protection and `_FORTIFY_SOURCE`.
+- sloth is version 0.0.1. Do not rely on it where your safety depends on it.
 
 ## Building from source
 
@@ -183,11 +218,13 @@ Also:
 
 ## Status
 
-Early: version 0.1.0.
+Early: version 0.0.1. See [CHANGELOG.md](CHANGELOG.md) for what each release has.
 
 - **FreeBSD**: built and tested; sound through OSS.
-- **Linux**: should build; untested.
-- **OpenBSD**: should build, without Reticulum; untested.
+- **Linux**: built and tested in CI (Ubuntu 24.04), and packaged for Debian 13, Arch and Nix;
+  not used in practice yet.
+- **OpenBSD**: builds from its port in CI, without Reticulum; otherwise untested.
+- **NetBSD**: builds from its pkgsrc package in CI; otherwise untested.
 
 ## License and links
 

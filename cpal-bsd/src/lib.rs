@@ -22,3 +22,10 @@ mod io;
 pub fn default_host() -> Host {
     Host::from(platform::CustomHost::from_host(host::Host))
 }
+
+/// Open the sound device now and hold it for the rest of the run, so that sound still works in a
+/// sandbox that cannot open it later: see `oss::hold`. The descriptors held, recording first.
+#[cfg(target_os = "freebsd")]
+pub fn hold_devices() -> [Option<std::ffi::c_int>; 2] {
+    io::hold()
+}

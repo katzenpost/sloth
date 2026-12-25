@@ -84,6 +84,12 @@ impl Voice {
         f(e.as_mut().unwrap())
     }
 
+    /// Make the engine now, rather than when it is first wanted: it makes its cache directory by
+    /// path, which a sandbox that refuses paths will not let it do later.
+    pub fn prepare(&self) -> Result<(), String> {
+        self.with_engine(|_| Ok(()))
+    }
+
     pub fn recording(&self) -> Option<Duration> {
         self.recording_since.map(|t| t.elapsed())
     }

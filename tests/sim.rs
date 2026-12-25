@@ -27,8 +27,51 @@ struct Sloth {
     wait: Duration,
 }
 
+/// These tests run in sloth's sandbox, as sloth does once it is up (see src/sandbox.rs): entered
+/// by the first test to want a directory, for the whole process. It leaves them one temporary
+/// directory, made before it, that each test makes its own beneath (a sandbox that refuses
+/// paths, such as FreeBSD's capability mode, would let no test make one later), this tree's test
+/// data, and the live tests' daemon or replica (not on FreeBSD, whose live tests would need the
+/// connect helper).
+fn root() -> &'static Path {
+    static ROOT: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+    ROOT.get_or_init(|| {
+        let root = tempfile::tempdir().unwrap().keep();
+        let mut p = sloth::sandbox::Policy {
+            write: vec![root.clone()],
+            read: vec![env!("CARGO_MANIFEST_DIR").into()],
+            ..Default::default()
+        };
+        match std::env::var("SLOTH_LIVE_DAEMON") {
+            Ok(d) if d.starts_with('/') => p.sockets.push(d.into()),
+            Ok(d) if !d.starts_with('@') => p.inet = true,
+            _ => {}
+        }
+        p.inet |= std::env::var_os("SLOTH_LIVE_REPLICA").is_some();
+        sloth::sandbox::enter(&p).expect("the sandbox");
+        root
+    })
+}
+
+/// A directory of its own for a test, under [`root`].
+struct Base(std::path::PathBuf);
+
+impl Base {
+    fn new() -> Base {
+        static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let p = root().join(N.fetch_add(1, std::sync::atomic::Ordering::Relaxed).to_string());
+        sloth::held::create_dir_all(&p).unwrap();
+        Base(p)
+    }
+
+    fn path(&self) -> &Path {
+        &self.0
+    }
+}
+
 impl Sloth {
     fn new(source: Source, wait: Duration, dir: &Path, name: &str, key: u8) -> Sloth {
+        root();
         let (tx, rx) = mpsc::unbounded_channel();
         let tell = tx.clone();
         let cmd = backend::spawn(
@@ -95,7 +138,10 @@ fn until(a: &mut Sloth, b: &mut Sloth, what: &str, mut ok: impl FnMut(&mut Sloth
             eprintln!("{what}: {:.1} s", started.elapsed().as_secs_f64());
             return;
         }
-        assert!(Instant::now() < deadline, "waited {:?} for {what}", a.wait);
+        if Instant::now() >= deadline {
+            let (wait, sa, sb) = (a.wait, a.screen(), b.screen());
+            panic!("waited {wait:?} for {what}\n--- a:\n{sa}\n--- b:\n{sb}");
+        }
         std::thread::sleep(Duration::from_millis(20));
     }
 }
@@ -204,7 +250,7 @@ fn mesh_two_sloths_chat_by_voucher_with_pictures_files_and_sound() {
 }
 
 fn chat(source: impl Fn() -> Source, wait: Duration) {
-    let base = tempfile::tempdir().unwrap();
+    let base = Base::new();
     let mut alice = Sloth::new(source(), wait, &base.path().join("alice"), "alice", 1);
     let mut bob = Sloth::new(source(), wait, &base.path().join("bob"), "bob", 2);
 
@@ -246,9 +292,11 @@ fn chat(source: impl Fn() -> Source, wait: Duration) {
 
     // A picture: alice sends a PNG; bob sees it inline.
     let files = base.path().join("to-send");
-    std::fs::create_dir_all(&files).unwrap();
+    sloth::held::create_dir_all(&files).unwrap();
     let img = image::RgbImage::from_fn(64, 48, |x, y| image::Rgb([(x * 4) as u8, (y * 5) as u8, 128]));
-    img.save(files.join("photo.png")).unwrap();
+    let mut png = std::io::Cursor::new(Vec::new());
+    img.write_to(&mut png, image::ImageFormat::Png).unwrap();
+    put(&files.join("photo.png"), png.get_ref());
     alice.ctrl('f');
     // The prompt starts at ~/; the path in its place.
     if let Some(Overlay::Prompt(p)) = &mut alice.app.overlay {
@@ -267,7 +315,7 @@ fn chat(source: impl Fn() -> Source, wait: Duration) {
     assert!(shown.contains('▀') || shown.contains('▄'), "drawn in half blocks: {shown}");
 
     // A file: bob sends a PDF; alice saves it.
-    std::fs::write(files.join("notes.pdf"), b"%PDF-1.7\nsome notes").unwrap();
+    put(&files.join("notes.pdf"), b"%PDF-1.7\nsome notes");
     bob.ctrl('f');
     if let Some(Overlay::Prompt(p)) = &mut bob.app.overlay {
         p.input = ratatui_textarea::TextArea::from([format!("{}/notes.pdf", files.display())]);
@@ -280,12 +328,12 @@ fn chat(source: impl Fn() -> Source, wait: Duration) {
     alice.key(KeyCode::Up, KeyModifiers::NONE); // the newest line: the file
     alice.typed("s");
     let saved = alice.app.files_dir.join("received").join("notes.pdf");
-    until(&mut alice, &mut bob, "alice to save the file", |_, _| saved.exists());
-    assert_eq!(std::fs::read(&saved).unwrap(), b"%PDF-1.7\nsome notes");
+    until(&mut alice, &mut bob, "alice to save the file", |_, _| sloth::held::is_file(&saved));
+    assert_eq!(sloth::held::read(&saved).unwrap(), b"%PDF-1.7\nsome notes");
 
     // A sound clip: alice sends a voice clip as push to talk would (Ogg Opus); bob sees its length.
-    let tone = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/tone.opus")).unwrap();
-    std::fs::write(files.join("tone.opus"), &tone).unwrap();
+    let tone = sloth::held::read(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/tone.opus"))).unwrap();
+    put(&files.join("tone.opus"), &tone);
     alice.key(KeyCode::Esc, KeyModifiers::NONE);
     alice.ctrl('f');
     if let Some(Overlay::Prompt(p)) = &mut alice.app.overlay {
@@ -383,7 +431,7 @@ fn polls(alice: &mut Sloth, bob: &mut Sloth) {
 fn a_late_member_asks_for_a_poll() {
     let w = World::default();
     let wait = Duration::from_secs(120);
-    let base = tempfile::tempdir().unwrap();
+    let base = Base::new();
     let mut alice = Sloth::new(Source::Memory(w.clone()), wait, &base.path().join("alice"), "alice", 1);
     let mut bob = Sloth::new(Source::Memory(w.clone()), wait, &base.path().join("bob"), "bob", 2);
     let mut carol = Sloth::new(Source::Memory(w.clone()), wait, &base.path().join("carol"), "carol", 3);
@@ -436,7 +484,7 @@ fn a_name_given_on_the_first_start_is_sent() {
 fn named_join(restart: bool) {
     let w = World::default();
     let wait = Duration::from_secs(120);
-    let base = tempfile::tempdir().unwrap();
+    let base = Base::new();
     let state = base.path().join("bob").join("state");
     let key = Secret::new(&[2; 32]);
     // As main does: the name given (asked for, or --name) on the first start, none after.
@@ -469,8 +517,15 @@ fn named_join(restart: bool) {
 fn closed(dir: &Path, key: &Secret) {
     use pigeonhole_protocols::protocols::katzenqt1::client::store::{Options, Store};
     let started = Instant::now();
-    while Store::open(dir, Options { no_sync: false, key: Some(key.clone()) }).is_err() {
+    let held = sloth::keys::state_dir(dir).unwrap();
+    while Store::open_dir(held.clone(), Options { no_sync: false, key: Some(key.clone()) }).is_err() {
         assert!(started.elapsed() < Duration::from_secs(30), "the state was not closed");
         std::thread::sleep(Duration::from_millis(20));
     }
+}
+
+/// Write a new file, as the user's own would be: through the held directories in a sandbox.
+fn put(path: &Path, bytes: &[u8]) {
+    use std::io::Write;
+    sloth::held::create_new(path).unwrap().write_all(bytes).unwrap();
 }

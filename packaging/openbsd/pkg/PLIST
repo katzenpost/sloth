@@ -1,0 +1,4 @@
+@bin bin/sloth
+share/doc/sloth/
+share/doc/sloth/CHANGELOG.md
+share/doc/sloth/README.md

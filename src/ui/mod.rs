@@ -36,6 +36,8 @@ pub struct Setup {
     pub keys: Keys,
     pub wire_version: u64,
     pub theme: crate::theme::Theme,
+    /// What sloth may do once it has set itself up: see [`crate::sandbox`].
+    pub sandbox: crate::sandbox::Policy,
 }
 
 /// Standard output and error as they were while the screen is ours: libraries print (rustic_audio
@@ -100,6 +102,7 @@ pub fn osc52(text: &str) -> String {
 
 /// Run until the user quits.
 pub fn run(setup: Setup) -> Result<(), String> {
+    let policy = setup.sandbox.clone();
     let (tx, mut rx) = mpsc::unbounded_channel::<Event>();
     let tell = tx.clone();
     let cmd = backend::spawn(
@@ -142,6 +145,26 @@ pub fn run(setup: Setup) -> Result<(), String> {
             return Err(format!("couldn't keep printing off the screen: {e}"));
         }
     };
+    // crossterm's reader of keys, which opens the terminal as it starts; and on FreeBSD the voice
+    // engine, which makes its cache directory by path.
+    let _ = crossterm::event::poll(Duration::ZERO);
+    #[cfg(target_os = "freebsd")]
+    let _ = app.voice.prepare();
+    let mut policy = policy;
+    {
+        use std::os::fd::AsRawFd;
+        policy.terminal.extend([0, tty.as_raw_fd()]);
+        if let Some((out, err)) = *SAVED.lock().unwrap_or_else(|e| e.into_inner()) {
+            policy.terminal.extend([out, err]);
+        }
+        policy.output.extend([1, 2]);
+    }
+    // Everything that needs broad access is open: the terminal, the log, the picture protocol
+    // asked for, the state's key. From here on sloth runs in its sandbox.
+    if let Err(e) = crate::sandbox::enter(&policy) {
+        restore(kitty_keys);
+        return Err(format!("couldn't enter the sandbox: {e}"));
+    }
 
     let r = run_loop(&mut app, &mut screen, &mut rx, tty);
     restore(kitty_keys);
@@ -154,9 +177,12 @@ pub fn run(setup: Setup) -> Result<(), String> {
 
 fn run_loop(app: &mut App, screen: &mut Screen, rx: &mut mpsc::UnboundedReceiver<Event>, tty: std::fs::File) -> Result<(), String> {
     let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().map_err(|e| e.to_string())?;
-    let mut term = Terminal::new(CrosstermBackend::new(std::io::BufWriter::new(tty))).map_err(|e| e.to_string())?;
+    let mut term = Terminal::new(Tty::new(tty)).map_err(|e| e.to_string())?;
     rt.block_on(async {
         let mut keys = EventStream::new();
+        // Errors from the keys in a row. In capability mode crossterm cannot learn the new size
+        // when the terminal is resized, and says so as an error; the screen asks its own way.
+        let mut errors = 0;
         let mut tick = tokio::time::interval(Duration::from_millis(250));
         loop {
             term.draw(|f| draw::draw(f, app, screen)).map_err(|e| e.to_string())?;
@@ -170,11 +196,20 @@ fn run_loop(app: &mut App, screen: &mut Screen, rx: &mut mpsc::UnboundedReceiver
             }
             tokio::select! {
                 e = keys.next() => match e {
-                    Some(Ok(TermEvent::Key(k))) => app.key(k),
-                    Some(Ok(TermEvent::Paste(s))) => app.paste(&s),
-                    Some(Ok(TermEvent::Resize(..))) => {}
-                    Some(Ok(_)) => {}
-                    Some(Err(e)) => return Err(e.to_string()),
+                    Some(Ok(e)) => {
+                        errors = 0;
+                        match e {
+                            TermEvent::Key(k) => app.key(k),
+                            TermEvent::Paste(s) => app.paste(&s),
+                            _ => {}
+                        }
+                    }
+                    Some(Err(e)) => {
+                        errors += 1;
+                        if !crate::held::confined() || errors > 20 {
+                            return Err(e.to_string());
+                        }
+                    }
                     None => return Ok(()),
                 },
                 Some(e) = rx.recv() => {
@@ -187,4 +222,95 @@ fn run_loop(app: &mut App, screen: &mut Screen, rx: &mut mpsc::UnboundedReceiver
             }
         }
     })
+}
+
+/// ratatui's crossterm backend, drawing on `tty`, but asking the terminal's size of `tty` itself:
+/// crossterm opens /dev/tty to ask, which Capsicum's capability mode refuses, and falls back to
+/// standard output, which is /dev/null while the screen is up.
+struct Tty {
+    inner: CrosstermBackend<std::io::BufWriter<std::fs::File>>,
+    fd: i32,
+}
+
+impl Tty {
+    fn new(tty: std::fs::File) -> Tty {
+        use std::os::fd::AsRawFd;
+        let fd = tty.as_raw_fd();
+        Tty { inner: CrosstermBackend::new(std::io::BufWriter::new(tty)), fd }
+    }
+
+    fn winsize(&self) -> std::io::Result<libc::winsize> {
+        let mut ws: libc::winsize = unsafe { std::mem::zeroed() };
+        // SAFETY: TIOCGWINSZ into a winsize, on the descriptor drawn on.
+        if unsafe { libc::ioctl(self.fd, libc::TIOCGWINSZ, &mut ws) } != 0 {
+            return Err(std::io::Error::last_os_error());
+        }
+        Ok(ws)
+    }
+}
+
+impl Write for Tty {
+    fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+        self.inner.write(b)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.inner.flush()
+    }
+}
+
+impl ratatui::backend::Backend for Tty {
+    type Error = std::io::Error;
+
+    fn draw<'a, I>(&mut self, content: I) -> std::io::Result<()>
+    where
+        I: Iterator<Item = (u16, u16, &'a ratatui::buffer::Cell)>,
+    {
+        self.inner.draw(content)
+    }
+
+    fn append_lines(&mut self, n: u16) -> std::io::Result<()> {
+        self.inner.append_lines(n)
+    }
+
+    fn hide_cursor(&mut self) -> std::io::Result<()> {
+        self.inner.hide_cursor()
+    }
+
+    fn show_cursor(&mut self) -> std::io::Result<()> {
+        self.inner.show_cursor()
+    }
+
+    fn get_cursor_position(&mut self) -> std::io::Result<ratatui::layout::Position> {
+        self.inner.get_cursor_position()
+    }
+
+    fn set_cursor_position<P: Into<ratatui::layout::Position>>(&mut self, position: P) -> std::io::Result<()> {
+        self.inner.set_cursor_position(position)
+    }
+
+    fn clear(&mut self) -> std::io::Result<()> {
+        self.inner.clear()
+    }
+
+    fn clear_region(&mut self, clear_type: ratatui::backend::ClearType) -> std::io::Result<()> {
+        self.inner.clear_region(clear_type)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        ratatui::backend::Backend::flush(&mut self.inner)
+    }
+
+    fn size(&self) -> std::io::Result<ratatui::layout::Size> {
+        let ws = self.winsize()?;
+        Ok(ratatui::layout::Size::new(ws.ws_col, ws.ws_row))
+    }
+
+    fn window_size(&mut self) -> std::io::Result<ratatui::backend::WindowSize> {
+        let ws = self.winsize()?;
+        Ok(ratatui::backend::WindowSize {
+            columns_rows: ratatui::layout::Size::new(ws.ws_col, ws.ws_row),
+            pixels: ratatui::layout::Size::new(ws.ws_xpixel, ws.ws_ypixel),
+        })
+    }
 }

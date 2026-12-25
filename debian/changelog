@@ -1,0 +1,8 @@
+sloth (0.0.1-1) unstable; urgency=medium
+
+  * First release: a private group chat for the terminal, over the Katzenpost
+    mixnet or a Reticulum mesh, in the same katzenqt1 groups as hushphone and
+    katzenqt. Text, files, pictures, voice clips and polls; themes; chats
+    sealed on disk under a passphrase. See CHANGELOG.md.
+
+ -- Katzenpost <packages@katzenpost.network>  Thu, 24 Dec 2026 16:03:59 +0000

@@ -9,7 +9,8 @@ use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
 use std::time::Duration;
 
-use pigeonhole_protocols::protocols::katzenqt1::client::sealed_file::{seal_file, write_in_place};
+use pigeonhole_protocols::protocols::katzenqt1::client::sealed_file::{seal_file, write_in_place_at};
+use pigeonhole_protocols::protocols::katzenqt1::client::state_dir::StateDir;
 use pigeonhole_protocols::protocols::katzenqt1::client::store::{Options, Store, StoreFiles};
 use pigeonhole_protocols::protocols::katzenqt1::client::{ChatView, Client, ClientError, Config, Files, LineView, MemberView};
 use pigeonhole_protocols::protocols::katzenqt1::engine::{Chat, ChatId, Line};
@@ -64,7 +65,9 @@ pub enum Keys {
 /// The files the state keeps, read and written sealed when the state is.
 #[derive(Clone)]
 pub struct Attachments {
-    dir: PathBuf,
+    /// The state directory, held open: see [`spawn`]; and where it is.
+    dir: StateDir,
+    path: PathBuf,
     key: Option<Secret>,
 }
 
@@ -82,8 +85,8 @@ impl std::fmt::Display for ReadError {
 }
 
 impl Attachments {
-    pub fn new(dir: PathBuf, key: Option<Secret>) -> Attachments {
-        Attachments { dir, key }
+    pub fn new(dir: StateDir, path: PathBuf, key: Option<Secret>) -> Attachments {
+        Attachments { dir, path, key }
     }
 
     /// The key the files are sealed with; none only for tests.
@@ -92,10 +95,10 @@ impl Attachments {
     }
 
     pub fn read(&self, file: &str) -> Result<Zeroizing<Vec<u8>>, ReadError> {
-        StoreFiles::new(self.dir.clone(), self.key.clone()).read(file).map(Zeroizing::new).map_err(|e| {
+        StoreFiles::in_dir(self.dir.clone(), self.key.clone()).read(file).map(Zeroizing::new).map_err(|e| {
             let not_found = e.kind() == std::io::ErrorKind::NotFound;
             // A file in a newer format is said to be one, not taken for one sealed with another key.
-            let kept = std::fs::read(self.dir.join(file)).unwrap_or_default();
+            let kept = self.dir.read(file).unwrap_or_default();
             let what = keys::check_sealed(&kept, file).err().unwrap_or_else(|| e.to_string());
             ReadError { not_found, what }
         })
@@ -108,7 +111,6 @@ impl Attachments {
         if !matches!((parts.next(), parts.next()), (Some(std::path::Component::Normal(_)), None)) {
             return Err(format!("{name:?} is not a file in the state directory"));
         }
-        std::fs::create_dir_all(&self.dir).map_err(|e| e.to_string())?;
         let sealed;
         let out = match &self.key {
             Some(k) => {
@@ -117,7 +119,7 @@ impl Attachments {
             }
             None => bytes,
         };
-        write_in_place(&self.dir.join(name), out, false).map_err(|e| e.to_string())
+        write_in_place_at(&self.dir, std::path::Path::new(name), out, false).map_err(|e| e.to_string())
     }
 }
 
@@ -200,9 +202,14 @@ pub struct Params {
     pub wire_version: u64,
 }
 
-/// Start the client's thread; `tell` is called on that thread for every update.
+/// Start the client's thread; `tell` is called on that thread for every update. The state
+/// directory is opened here, on the caller's thread, and every file of the state is reached
+/// through it from then on: so the client keeps its state in a sandbox that refuses paths,
+/// entered once this has returned.
 pub fn spawn(p: Params, tell: impl Fn(Update) + Send + Sync + 'static) -> mpsc::UnboundedSender<Cmd> {
     let (tx, rx) = mpsc::unbounded_channel();
+    let dir = keys::state_dir(&p.state_dir)
+        .map_err(|e| format!("Couldn't open {}: {e}", p.state_dir.display()));
     std::thread::Builder::new()
         .name("sloth-client".into())
         .spawn(move || {
@@ -211,7 +218,14 @@ pub fn spawn(p: Params, tell: impl Fn(Update) + Send + Sync + 'static) -> mpsc::
                 .enable_all()
                 .build()
                 .expect("tokio runtime");
-            rt.block_on(run(p, rx, tell));
+            match dir {
+                Ok(dir) => rt.block_on(run(p, dir, rx, tell)),
+                Err(why) => {
+                    tell(Update::Locked(why));
+                    let mut rx = rx;
+                    while rx.blocking_recv().is_some() {}
+                }
+            }
         })
         .expect("client thread");
     tx
@@ -219,17 +233,17 @@ pub fn spawn(p: Params, tell: impl Fn(Update) + Send + Sync + 'static) -> mpsc::
 
 /// The key the state is sealed with, after sealing it if it was not; `None` only for tests. The
 /// UI is given the state's files to read attachments with.
-async fn key(p: &Params, tell: &impl Fn(Update)) -> Result<Option<Secret>, String> {
-    let key = keys::open(&p.keys, &p.state_dir).await?;
+async fn key(p: &Params, dir: &StateDir, tell: &impl Fn(Update)) -> Result<Option<Secret>, String> {
+    let key = keys::open_in(&p.keys, &p.state_dir, dir).await?;
     if let Some(k) = &key {
-        keys::seal_existing(&p.state_dir, k).map_err(|e| format!("Couldn't seal your chats: {e}."))?;
+        keys::seal_existing_in(dir, k).map_err(|e| format!("Couldn't seal your chats: {e}."))?;
     }
-    tell(Update::Files(Attachments::new(p.state_dir.clone(), key.clone())));
+    tell(Update::Files(Attachments::new(dir.clone(), p.state_dir.clone(), key.clone())));
     Ok(key)
 }
 
-async fn run(p: Params, mut rx: mpsc::UnboundedReceiver<Cmd>, tell: impl Fn(Update) + Send + Sync + 'static) {
-    let key = match key(&p, &tell).await {
+async fn run(p: Params, dir: StateDir, mut rx: mpsc::UnboundedReceiver<Cmd>, tell: impl Fn(Update) + Send + Sync + 'static) {
+    let key = match key(&p, &dir, &tell).await {
         Ok(k) => k,
         Err(why) => {
             tell(Update::Locked(why));
@@ -237,7 +251,7 @@ async fn run(p: Params, mut rx: mpsc::UnboundedReceiver<Cmd>, tell: impl Fn(Upda
             return;
         }
     };
-    let att = Attachments::new(p.state_dir.clone(), key.clone());
+    let att = Attachments::new(dir.clone(), p.state_dir.clone(), key.clone());
     let cfg = || Config {
         state_dir: p.state_dir.clone(),
         name: p.name.clone(),
@@ -247,7 +261,7 @@ async fn run(p: Params, mut rx: mpsc::UnboundedReceiver<Cmd>, tell: impl Fn(Upda
         wire_version: p.wire_version,
     };
     // The saved groups show at once; reaching the daemon or a replica can take long.
-    for (view, lines) in saved(&cfg()) {
+    for (view, lines) in saved(&cfg(), &dir) {
         let Lines { lines, paths, files } = with_files(lines, &p.state_dir, &att, &mut Known::new());
         tell(Update::Chat { view, from: 0, lines, dropped: Vec::new(), paths, files });
     }
@@ -310,7 +324,7 @@ type Known = std::collections::HashSet<String>;
 /// files that have arrived hold, read here rather than on the UI's thread.
 async fn lines_from(c: &Client, id: &str, first: usize, att: &Attachments, known: &mut Known) -> Lines {
     let lines = c.lines(id, first.checked_sub(1)).await.unwrap_or_default();
-    with_files(lines, &att.dir, att, known)
+    with_files(lines, &att.path, att, known)
 }
 
 /// `lines`, with where their files are under the state directory `dir` and what those that
@@ -321,7 +335,7 @@ fn with_files(lines: Vec<LineView>, dir: &std::path::Path, att: &Attachments, kn
     for a in lines.iter().filter_map(|l| l.line.attachment.as_ref()) {
         let path = dir.join(&a.file);
         if !known.contains(&a.file)
-            && path.exists()
+            && att.dir.exists(&a.file).unwrap_or(false)
             && let Ok(bytes) = att.read(&a.file)
         {
             let kind = crate::files::sniff(&bytes);
@@ -339,9 +353,9 @@ fn with_files(lines: Vec<LineView>, dir: &std::path::Path, att: &Attachments, kn
 
 /// The groups saved, with their lines, read from the state alone; none when it can't be read,
 /// which opening the client then says why.
-fn saved(cfg: &Config) -> Vec<(ChatView, Vec<LineView>)> {
+fn saved(cfg: &Config, dir: &StateDir) -> Vec<(ChatView, Vec<LineView>)> {
     let opts = Options { no_sync: cfg.no_sync, key: cfg.key.clone() };
-    let Ok(state) = Store::open(&cfg.state_dir, opts).and_then(|mut st| st.load(&cfg.name)) else {
+    let Ok(state) = Store::open_dir(dir.clone(), opts).and_then(|mut st| st.load(&cfg.name)) else {
         return Vec::new();
     };
     state.chats.iter().map(|c| (view_of(c), c.log.iter().map(|l| line_of(c, l)).collect())).collect()
@@ -447,7 +461,7 @@ async fn serve<B: Backend>(
     rx: &mut mpsc::UnboundedReceiver<Cmd>,
     tell: &impl Fn(Update),
 ) -> Served {
-    let c = match Client::open(cfg, backend).await {
+    let c = match Client::open_dir(att.dir.clone(), cfg, backend).await {
         Ok(c) => c,
         Err(e @ ClientError::Locked) => {
             tell(Update::Locked(sentence(&e)));
