@@ -28,19 +28,10 @@ fail() {
 	ls -la "$dir" >&2
 	# A sandbox that kills (OpenBSD's pledge) says so in the kernel's messages, and leaves a core.
 	{ dmesg; cat /var/log/messages; } 2>/dev/null | grep -i -e pledge -e unveil | tail -n 8 >&2 || true
-	if [ "$(uname)" = OpenBSD ] && [ -z "${SMOKE_TRACED-}" ]; then
-		# Once more, traced: the last system calls before a sandbox killed it.
-		SMOKE_TRACED=1 sed -i "s|^TERM=|ktrace -i -f $dir/ktrace.out env TERM=|" "$dir/run.sh"
-		SMOKE_TRACED=1 tmux_run
-		kdump -f "$dir/ktrace.out" 2>/dev/null | grep -v -e ' GIO ' -e '  "' |
-			grep -B 40 -e SIGABRT -e pledge | head -n 120 >&2 || true
-		# The core of the first start, and where it stopped.
-		core=$(find / -xdev -name 'sloth*.core' -newer "$dir/pass" 2>/dev/null | head -n 1)
-		if [ -n "$core" ] && command -v lldb >/dev/null; then
-			lldb -b -c "$core" -o 'bt all' "$sloth" 2>&1 | head -n 120 >&2 || true
-		else
-			echo "core: ${core:-none}; lldb: $(command -v lldb || echo none)" >&2
-		fi
+	if [ -f "$dir/ktrace.out" ]; then
+		# What sloth did last before the abort: the call a sandbox refused is the last one.
+		kdump -f "$dir/ktrace.out" 2>/dev/null | grep -E '^ *[0-9]+ +sloth ' |
+			grep -B 30 -E 'PLDG|SIG(ABRT|SEGV|BUS|ILL)' | head -n 80 >&2 || true
 	fi
 	ls -la ./*.core "$dir"/*.core 2>/dev/null >&2 || true
 	exit 1
@@ -72,6 +63,8 @@ tmux_run() {
 for start in first second; do
 	rm -f "$dir/rc" "$dir/screen" "$dir/started"
 	if [ "$(uname)" = OpenBSD ]; then
+		# Traced (system calls, pledge violations and signals): a pledge kill names nothing itself.
+		sed -i "s|^TERM=|ktrace -i -t cps -f $dir/ktrace.out env TERM=|" "$dir/run.sh"
 		tmux_run
 		[ -f "$dir/rc" ] || fail "$start start: sloth did not exit within 60 s"
 		rc=$(cat "$dir/rc")
