@@ -45,5 +45,9 @@ hushphone and katzenqt.
 - **Packages**: a Linux x86_64 binary, a Debian 13 `.deb`, an Arch package and FreeBSD 15,
   OpenBSD 8.0 and NetBSD 11.1 amd64 packages with each release; a Nix flake; the FreeBSD and
   OpenBSD ports and the NetBSD pkgsrc package to build yourself.
+- **Verifiable releases**: each release is tagged with git-bolt, `vX.Y.Z+b3-<digest>`, a
+  BLAKE3 digest of its files and whole history in the tag's name; `git bolt check` on the
+  announced name checks a clone against it. The release workflow checks it too, and checks the
+  pinned GitHub Actions against `.bolt/pins.lock`.
 
 Not safe to rely on where your safety depends on it.

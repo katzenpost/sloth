@@ -1,7 +1,10 @@
 PORTNAME=	sloth
 DISTVERSION=	0.0.1
+# The digest in the release tag's name, vX.Y.Z+b3-<digest>: set after the release, when the
+# tarball is pinned in distinfo (docs/releasing.md). Empty before that.
+BOLT_DIGEST=
 CATEGORIES=	net-im
-MASTER_SITES=	https://github.com/katzenpost/sloth/releases/download/v${DISTVERSION}/ \
+MASTER_SITES=	https://github.com/katzenpost/sloth/releases/download/v${DISTVERSION}+b3-${BOLT_DIGEST}/ \
 		https://git.emcomm.cc/berlinmesh/reticulum/archive/${RETICULUM_COMMIT}.tar.gz?dummy=/:reticulum
 DISTFILES=	${DISTNAME}${EXTRACT_SUFX} \
 		berlinmesh-reticulum-${RETICULUM_COMMIT}_EC0.tar.gz:reticulum

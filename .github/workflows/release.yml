@@ -1,10 +1,13 @@
 name: Release
 
-# A tag vX.Y.Z checks that Cargo.toml, CHANGELOG.md, debian/changelog, the PKGBUILD and the
-# FreeBSD, OpenBSD and NetBSD ports all name X.Y.Z, runs CI and the package builds, builds the
-# Linux x86_64 release binary, and publishes it, a source tarball of the tag, the Debian 13 .deb,
-# the Arch package, the FreeBSD 15, OpenBSD 8.0 and NetBSD 11.1 packages and SHA256SUMS as a
-# GitHub release whose notes are CHANGELOG.md's entry for X.Y.Z. See docs/releasing.md.
+# A tag vX.Y.Z+b3-<digest>, made with `git bolt tag vX.Y.Z --digest-name`, checks with git-bolt
+# that the tag's commit has the files and history its name states, that every pinned action has
+# the files in .bolt/pins.lock, and that Cargo.toml, CHANGELOG.md, debian/changelog, the PKGBUILD
+# and the FreeBSD, OpenBSD and NetBSD ports all name X.Y.Z. Then it runs CI and the package
+# builds, builds the Linux x86_64 release binary, and publishes it, a source tarball of the tag,
+# the Debian 13 .deb, the Arch package, the FreeBSD 15, OpenBSD 8.0 and NetBSD 11.1 packages and
+# SHA256SUMS as the GitHub release of that tag, named "sloth X.Y.Z", whose notes are
+# CHANGELOG.md's entry for X.Y.Z. The files are named by X.Y.Z alone. See docs/releasing.md.
 
 on:
   push:
@@ -14,20 +17,49 @@ permissions:
   contents: read
 
 jobs:
+  pins:
+    uses: ./.github/workflows/pins.yml
+
   version:
+    needs: pins
     runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.name.outputs.version }}
     steps:
-      # This repository's objects are SHA-256, which actions/checkout cannot fetch.
+      - name: The tag's name
+        id: name
+        run: |
+          echo "$GITHUB_REF_NAME" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+\+b3-[0-9a-hjkmnp-tv-z]{51}[1h]$' || {
+            echo "::error::$GITHUB_REF_NAME is not vX.Y.Z+b3-<digest>: make release tags with git bolt tag vX.Y.Z --digest-name"
+            exit 1
+          }
+          v=${GITHUB_REF_NAME%%+b3-*}
+          echo "version=${v#v}" >> "$GITHUB_OUTPUT"
+      # This repository's objects are SHA-256, which actions/checkout cannot fetch. The whole
+      # history, not --depth=1: the digest in the tag's name covers it.
       - name: Checkout
         run: |
           git init -q --object-format=sha256 .
           git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
-          git fetch -q --depth=1 origin "$GITHUB_REF"
-          git checkout -q FETCH_HEAD
+          git fetch -q origin "+$GITHUB_REF:$GITHUB_REF"
+          git checkout -q "$GITHUB_REF"
           git log -1 --format='%H %s'
-      - name: Everything names the tag's version
+      - run: sh scripts/install-git-bolt.sh
+      # git bolt check exits 0 also when it finds no digest to compare with, so its JSON must
+      # say that the tag's name was compared.
+      - name: The files and history are the ones the tag's name states
         run: |
-          v=${GITHUB_REF_NAME#v}
+          git bolt check "$GITHUB_REF_NAME"
+          git bolt check "$GITHUB_REF_NAME" --json > "$RUNNER_TEMP/check.json"
+          jq -e '.compared | index("its name")' "$RUNNER_TEMP/check.json" >/dev/null || {
+            echo "::error::git bolt check did not compare the digest in $GITHUB_REF_NAME"
+            cat "$RUNNER_TEMP/check.json"
+            exit 1
+          }
+      - name: Everything names the tag's version
+        env:
+          v: ${{ steps.name.outputs.version }}
+        run: |
           fail() { echo "::error::$1"; exit 1; }
           grep -qx "version = \"$v\"" Cargo.toml || fail "Cargo.toml does not say version = \"$v\""
           grep -qx "## $v" CHANGELOG.md || fail "CHANGELOG.md has no '## $v' entry"
@@ -46,7 +78,7 @@ jobs:
     uses: ./.github/workflows/packages.yml
 
   build:
-    needs: test
+    needs: [version, test]
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
@@ -61,8 +93,9 @@ jobs:
       - run: cargo build --release --locked
       - run: sh packaging/check-hardening.sh -b target target/release/sloth
       - name: Package
+        env:
+          v: ${{ needs.version.outputs.version }}
         run: |
-          v=${GITHUB_REF_NAME#v}
           mkdir -p dist/sloth-$v-linux-x86_64
           cp target/release/sloth README.md CHANGELOG.md LICENSE dist/sloth-$v-linux-x86_64/
           tar -C dist -czf dist/sloth-$v-linux-x86_64.tar.gz sloth-$v-linux-x86_64
@@ -76,7 +109,7 @@ jobs:
             dist/notes.md
 
   publish:
-    needs: [build, packages]
+    needs: [version, build, packages]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -87,9 +120,10 @@ jobs:
           merge-multiple: true
       - env:
           GH_TOKEN: ${{ github.token }}
+          v: ${{ needs.version.outputs.version }}
         run: |
           cd release
           sha256sum sloth* > SHA256SUMS && cat SHA256SUMS
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "sloth ${GITHUB_REF_NAME#v}" --notes-file notes.md \
+            --title "sloth $v" --notes-file notes.md \
             sloth* SHA256SUMS

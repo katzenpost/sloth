@@ -3,6 +3,9 @@
 COMMENT =		private terminal group chat over the Katzenpost mixnet
 
 V =			0.0.1
+# The digest in the release tag's name, vX.Y.Z+b3-<digest>: set after the release, when the
+# tarball is pinned in distinfo (docs/releasing.md). Empty before that.
+BOLT_DIGEST =
 DISTNAME =		sloth-${V}
 CATEGORIES =		net
 
@@ -13,7 +16,7 @@ PERMIT_PACKAGE =	Yes
 
 WANTLIB +=		${MODCARGO_WANTLIB} c++ c++abi m sndio
 
-SITES =			https://github.com/katzenpost/sloth/releases/download/v${V}/
+SITES =			https://github.com/katzenpost/sloth/releases/download/v${V}+b3-${BOLT_DIGEST}/
 
 MODULES =		devel/cargo
 CONFIGURE_STYLE =	cargo

@@ -37,11 +37,13 @@ fetch() { # url file
 	[ -s "$2" ] || { echo "fetch $1" >&2; curl -fsSL -o "$2.part" "$1" && mv "$2.part" "$2"; }
 }
 
-# The source tarball.
+# The source tarball, from the release of the tag vX.Y.Z+b3-<digest> once BOLT_DIGEST in the
+# ports names it.
+digest=$(sed -n "s/^BOLT_DIGEST =[[:space:]]*//p" "$top/packaging/openbsd/Makefile")
 src=$cache/sloth-$v.tar.gz
 if ! [ -s "$src" ]; then
-	if ! curl -fsSL -o "$src.part" "https://github.com/katzenpost/sloth/releases/download/v$v/sloth-$v.tar.gz"; then
-		echo "no release v$v yet: using git archive HEAD as sloth-$v.tar.gz" >&2
+	if [ -z "$digest" ] || ! curl -fsSL -o "$src.part" "https://github.com/katzenpost/sloth/releases/download/v$v+b3-$digest/sloth-$v.tar.gz"; then
+		echo "no release v$v+b3-$digest yet: using git archive HEAD as sloth-$v.tar.gz" >&2
 		git -C "$top" archive --format=tar.gz --prefix="sloth-$v/" -o "$src.part" HEAD
 	fi
 	mv "$src.part" "$src"

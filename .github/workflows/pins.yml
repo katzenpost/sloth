@@ -1,0 +1,32 @@
+name: Pins
+
+# Every action the workflows use is pinned to a commit ID, a SHA-1 hash. .bolt/pins.lock, made
+# with `git bolt lock`, has the BLAKE3 digest of each one's files; this fetches each action and
+# compares. It runs on every pull request and push, and the release's other jobs need it
+# (release.yml). After changing an action's pin, run `git bolt lock` and commit .bolt/pins.lock.
+# See docs/releasing.md.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  pins:
+    runs-on: ubuntu-24.04
+    steps:
+      # Not with actions/checkout, which is one of the actions to be checked (and cannot fetch
+      # this repository's SHA-256 objects anyway).
+      - name: Checkout
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          git fetch -q --depth=1 origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+          git log -1 --format='%H %s'
+      - run: sh scripts/install-git-bolt.sh
+      - run: git bolt verify pins

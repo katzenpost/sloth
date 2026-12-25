@@ -31,7 +31,10 @@ doas pkg_add -D unsigned ./sloth-0.0.1.tgz                     # OpenBSD 8.0, am
 pkgin install alsa-lib && pkg_add ./sloth-0.0.1-netbsd-11.1-amd64.tgz  # NetBSD 11.1, amd64, as root
 ```
 
-The OpenBSD and NetBSD packages are not signed; check them against `SHA256SUMS`.
+The OpenBSD and NetBSD packages are not signed; check them against `SHA256SUMS`. Each
+release's tag has a digest of its files and history in its name, `vX.Y.Z+b3-<digest>`, which
+the announcement of the release gives in full: `git bolt check` on it, in a clone, checks that
+you have the sources released (see [docs/releasing.md](docs/releasing.md#verifying-a-release)).
 
 You can also build the packages yourself: `makepkg -si` in `packaging/arch/` on Arch, or
 `make install` in `packaging/freebsd/` on FreeBSD. Nix users get a development shell with

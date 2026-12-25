@@ -3,9 +3,24 @@
 ## Version numbers
 
 sloth does not use semantic versioning. Every release bumps only the last number:
-0.0.1, 0.0.2, 0.0.3, … The tag is the version with a `v`: `v0.0.1`.
+0.0.1, 0.0.2, 0.0.3, … The release's version is plain, `X.Y.Z`: in `Cargo.toml`, the packages,
+the files of the release and its title, "sloth X.Y.Z".
+
+Its tag is made with [git-bolt](https://github.com/servil-software-factory/git-bolt) (6.1.0 or
+newer) and has a digest in its name: `vX.Y.Z+b3-<digest>`, for example
+`v0.0.1+b3-j5r3m7wp5jq8d2vsqm7k23bmbx37yqdkhh48dkr4n7x9atvzvr31`. The digest is a BLAKE3 hash
+of the tagged commit's files and its whole history. Git names a commit by a hash too, but
+whoever controls the repository can move a tag to another commit, and nothing in Git ties the
+name `v0.0.1` to what it tags. Anyone who has the full name from somewhere the repository's
+owners cannot change can check that their clone has exactly what was released, with no key.
+This repository's objects are SHA-256; the digest is a second, independent hash over them.
 
 ## Cutting a release
+
+You need git-bolt and a key Git signs with (`user.signingKey`, and `gpg.format` for SSH keys):
+`cargo install git-bolt --locked`, or a release binary from git-bolt's releases page, checked
+against its `.sha256`. git-bolt does not build on FreeBSD or HardenedBSD; there, run its Linux
+binary under the Linux emulator (`linux64` module).
 
 1. Bump the version:
    - `Cargo.toml`, and `Cargo.lock` with `cargo check`;
@@ -14,20 +29,46 @@ sloth does not use semantic versioning. Every release bumps only the last number
    - a `## X.Y.Z` entry at the top of `CHANGELOG.md` saying what changed;
    - a `sloth (X.Y.Z-1) unstable; urgency=medium` entry at the top of `debian/changelog`
      (`dch -v X.Y.Z-1`, or by hand: its date is `date -R`);
-   - `pkgver=X.Y.Z` and `pkgrel=1` in `packaging/arch/PKGBUILD`, with `sha256sums=('SKIP')`
-     (the tag's tarball does not exist yet);
+   - `pkgver=X.Y.Z` and `pkgrel=1` in `packaging/arch/PKGBUILD`, with `_digest=` empty and
+     `sha256sums=('SKIP')` (the tag and its tarball do not exist yet);
    - `DISTVERSION=	X.Y.Z` in `packaging/freebsd/Makefile`, and its crates and `distinfo`
      (below);
    - `V =	X.Y.Z` in `packaging/openbsd/Makefile` and `DISTNAME=	sloth-X.Y.Z` in
-     `packaging/netbsd/Makefile`, then `packaging/update-ports.sh` (below).
+     `packaging/netbsd/Makefile`, then `packaging/update-ports.sh` (below);
+   - `BOLT_DIGEST` empty in all three ports' Makefiles.
 
-   The Nix flake takes its version from `Cargo.toml`.
+   The Nix flake takes its version from `Cargo.toml`. The digest cannot be written into the
+   tree before the tag: it covers the tree.
 2. Open a pull request "Release X.Y.Z" and merge it.
-3. On main: `git tag -a vX.Y.Z -m vX.Y.Z && git push origin vX.Y.Z`
-4. The tag runs `.github/workflows/release.yml`. It checks that `Cargo.toml`, `CHANGELOG.md`,
-   `debian/changelog`, the PKGBUILD and the FreeBSD, OpenBSD and NetBSD ports all name the
-   tag's version, runs the tests and the package builds, and publishes a GitHub release with
-   the changelog entry as its notes and:
+3. Tag the merge, signed, on an up-to-date main, in a full clone (not `--depth`: the digest
+   covers the whole history):
+
+   ```sh
+   git switch main && git pull --ff-only
+   git bolt tag vX.Y.Z --digest-name
+   ```
+
+   It prints the tag's full name, `vX.Y.Z+b3-<digest>`. The tag's message has the digests
+   too (`Bolt-Tree:`, `Bolt-Commit:`), so the signature covers them. Check it before pushing:
+
+   ```sh
+   git bolt verify tag vX.Y.Z+b3-<digest>   # the signature and the digests
+   git bolt check vX.Y.Z+b3-<digest>        # "compared: its name, ...: right"
+   ```
+
+4. Push the tag: `git push origin vX.Y.Z+b3-<digest>`. Push no plain `vX.Y.Z` tag: the
+   release is the digest-named one.
+5. The tag runs `.github/workflows/release.yml`. Its first jobs must pass before anything is
+   built:
+   - **pins**: `git bolt verify pins` checks every action the workflows use against
+     `.bolt/pins.lock` (below);
+   - **version**: the tag's name must be `vX.Y.Z+b3-<digest>`, `git bolt check` on the tag in
+     a full fetch of it must compare the digest in its name and find it right, and
+     `Cargo.toml`, `CHANGELOG.md`, `debian/changelog`, the PKGBUILD and the FreeBSD, OpenBSD
+     and NetBSD ports must all name X.Y.Z.
+
+   Then it runs the tests and the package builds, and publishes the GitHub release of the tag,
+   titled "sloth X.Y.Z", with the changelog entry as its notes and:
    - `sloth-X.Y.Z-linux-x86_64.tar.gz`: the binary, built on `ubuntu-24.04`;
    - `sloth-X.Y.Z.tar.gz`: the source, `git archive` of the tag;
    - `sloth_X.Y.Z-1_amd64.deb`: for Debian 13 (trixie), built in a `debian:trixie` container;
@@ -40,16 +81,75 @@ sloth does not use semantic versioning. Every release bumps only the last number
      VM;
    - `SHA256SUMS` of them all.
 
-   Check the release page.
-5. Pin the tarballs, in a pull request:
-   - the PKGBUILD's `sha256sums`:
-     `curl -sL https://github.com/katzenpost/sloth/archive/refs/tags/vX.Y.Z.tar.gz | sha256sum`;
+   The release's URL has the full tag name in it:
+   `https://github.com/katzenpost/sloth/releases/tag/vX.Y.Z+b3-<digest>`. Check the page.
+6. Publish the full tag name outside GitHub, where somebody who takes over the repository or
+   the GitHub account cannot change it: in the release's announcement (the Katzenpost
+   website, its mailing list, a post from the project's accounts), with the release's
+   `SHA256SUMS` line for `sloth-X.Y.Z.tar.gz`. Announce the name exactly, all of it: it is
+   what users check against. The release notes on GitHub can carry it as well, but they are
+   not the place users should trust for it.
+7. Pin the release, in a pull request:
+   - `BOLT_DIGEST=` the digest (the part after `+b3-`) in `packaging/freebsd/Makefile`,
+     `packaging/openbsd/Makefile` and `packaging/netbsd/Makefile`, and `_digest=` in the
+     PKGBUILD: their download URLs are the release's;
+   - the PKGBUILD's `sha256sums`: the `sloth-X.Y.Z.tar.gz` line of the release's `SHA256SUMS`;
    - the port's `distinfo`: `make makesum` in `packaging/freebsd`, which fetches the
      release's `sloth-X.Y.Z.tar.gz`;
    - the OpenBSD and NetBSD `distinfo`: `packaging/update-ports.sh`, with the cached
      pre-tag `sloth-X.Y.Z.tar.gz` removed from its cache first.
 
 Tag only after step 2: the workflow publishes nothing if a version above does not name the tag's.
+If the release workflow fails, fix it on main and tag the fixed commit: its digest, and so the
+tag's name, is new. Delete a pushed tag only if nothing was published from it, and never move one.
+
+## Verifying a release
+
+What users run, with git-bolt 6.1.0 or newer, given the full tag name from the announcement:
+
+```sh
+git clone https://github.com/katzenpost/sloth && cd sloth
+git bolt check vX.Y.Z+b3-<digest>
+```
+
+`compared: its name, Bolt-Tree, Bolt-Commit: right` means the clone has the files and the
+whole history that the announced name states. Any other answer, or an error, means it does not:
+see git-bolt's
+[After an alarm](https://github.com/servil-software-factory/git-bolt/blob/main/SECURITY.md#after-an-alarm).
+`git bolt check` needs no key and no trust in GitHub, only in where the name came from.
+
+Those who have the maintainer's signing key (in Git's `gpg` keyring, or for SSH in
+`gpg.ssh.allowedSignersFile`) can also check who made the tag:
+
+```sh
+git bolt verify tag vX.Y.Z+b3-<digest>
+```
+
+It checks the tag's signature and that the digests in its message are the commit's.
+`git bolt verify checkout` then checks that the files on disk are the commit's, byte for byte.
+
+A binary or package from the release is checked against `SHA256SUMS` (`sha256sum -c
+SHA256SUMS --ignore-missing`); `SHA256SUMS` is on the same release page, so compare its line for
+`sloth-X.Y.Z.tar.gz` with the one in the announcement, or build from the checked clone.
+
+## Pinned actions
+
+Every action the workflows use is pinned to a commit ID (`uses: owner/name@<sha1> # vN`), and
+`.bolt/pins.lock` has a BLAKE3 digest of each one's files, made with `git bolt lock`.
+`.github/workflows/pins.yml` runs `git bolt verify pins` on every pull request and push, and the
+release's jobs all wait for it. It fetches each action and fails if one is not in the lockfile
+(exit 1) or has other files than when it was locked (exit 2: do not let the action run until
+you know why). It clones this repository with `git fetch`, not with `actions/checkout`, which is
+one of the actions it checks.
+
+When you add an action or move a pin: read what changed in the action, then run `git bolt lock`
+and commit `.bolt/pins.lock` with the workflow change. Review both in the pull request: whoever
+can change them can change what is checked. The check covers the actions' repositories, not
+what GitHub's runner downloads.
+
+The release and pins workflows install git-bolt with `scripts/install-git-bolt.sh`: its 6.1.0
+Linux binary, checked against the sha256 written in the script. To move to a newer git-bolt,
+change the tag and the sha256 there (from that release's `.sha256` file).
 
 ## What the release has, and what it does not
 
@@ -59,7 +159,7 @@ Tag only after step 2: the workflow publishes nothing if a version above does no
   older than the 1.89 sloth needs), so it is not a package Debian itself could build.
 - The Arch package is x86_64 only: Arch has no official arm64 image. The PKGBUILD itself also
   says `aarch64`, for building on Arch Linux ARM.
-- Nix needs no release asset: `nix run github:katzenpost/sloth/vX.Y.Z` builds the tag.
+- Nix needs no release asset: `nix run 'github:katzenpost/sloth/vX.Y.Z+b3-<digest>'` builds the tag.
 - The FreeBSD package is built on FreeBSD 15.2 amd64 against that quarter's packages; it
   runs on FreeBSD and HardenedBSD 15.
 - The OpenBSD and NetBSD packages are built from `packaging/openbsd` and `packaging/netbsd` in
@@ -86,6 +186,8 @@ Tag only after step 2: the workflow publishes nothing if a version above does no
   the tests run in `ci.yml`.
 - Every one of those builds, and the release's Linux binary, then runs
   `packaging/check-hardening.sh` on the binary it installed (see below).
+- `.github/workflows/pins.yml` checks the pinned actions against `.bolt/pins.lock` on the
+  same events (above).
 
 ## Hardening
 

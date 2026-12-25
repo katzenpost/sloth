@@ -3,8 +3,11 @@
 # Not in pkgsrc: kept in sloth's repository, packaging/netbsd/.
 
 DISTNAME=	sloth-0.0.1
+# The digest in the release tag's name, vX.Y.Z+b3-<digest>: set after the release, when the
+# tarball is pinned in distinfo (docs/releasing.md). Empty before that.
+BOLT_DIGEST=
 CATEGORIES=	chat
-MASTER_SITES=	https://github.com/katzenpost/sloth/releases/download/v${PKGVERSION_NOREV}/
+MASTER_SITES=	https://github.com/katzenpost/sloth/releases/download/v${PKGVERSION_NOREV}+b3-${BOLT_DIGEST}/
 
 MAINTAINER=	pkgsrc-users@NetBSD.org
 HOMEPAGE=	https://github.com/katzenpost/sloth
