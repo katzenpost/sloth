@@ -136,12 +136,12 @@ pub async fn open_in(keys: &Keys, dir: &Path, held: &StateDir) -> Result<Option<
     }
 }
 
-/// The file `name` in the directory `dir`, open to read only.
+/// The file `name` in the directory `dir`, open to read only; a symlink is refused.
 fn read_only(dir: &StateDir, name: &std::ffi::CStr) -> std::io::Result<std::fs::File> {
     use std::os::fd::{AsFd, AsRawFd, FromRawFd};
     // SAFETY: a descriptor of the held directory and a NUL-terminated name; the new
     // descriptor is ours.
-    let fd = unsafe { libc::openat(dir.as_fd().as_raw_fd(), name.as_ptr(), libc::O_RDONLY | libc::O_CLOEXEC) };
+    let fd = unsafe { libc::openat(dir.as_fd().as_raw_fd(), name.as_ptr(), libc::O_RDONLY | libc::O_NOFOLLOW | libc::O_CLOEXEC) };
     if fd < 0 {
         return Err(std::io::Error::last_os_error());
     }

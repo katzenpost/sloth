@@ -496,7 +496,7 @@ SHA256 (cpal-fd3b945bffcaa493fa7cb5ceddf9db1f9330fd30.tar.gz) = Ah3eWmh4j4/ypvxA
 SHA256 (ggwave-rs-444a3cdaf75769f4ac245e1f903f0a5346ab9ab6.tar.gz) = ubf1TbKVHzAlX6ToXtGnj+t0Xjv5/dR2tsXki7IfYG4=
 SHA256 (highctidh-rs-feae6de91536f345f55afbf33122b6f43b060378.tar.gz) = RlRp/NOl+/2Rv/9/AWmuLkI3SpmGIue9pDuXK9/n21k=
 SHA256 (hpqc-78696ceb9c7ebdb2b431b9c9a282c0db312518f2.tar.gz) = 0bmoXf8zczX3Ih7dd+etK/Dv68OcsPFSAc6oPfXVYKQ=
-SHA256 (pigeonhole_protocols-c5eef85ccd979c6286e9a803201c27b50ed41fdc.tar.gz) = j6Py8KBMiUYblW3q+QpqL6BXesluG/Lpx7t8XD0WAKM=
+SHA256 (pigeonhole_protocols-9c72d0b571aa0a98fe3ce016de374d0375d32e0f.tar.gz) = D+pCWVAMD6M+7PaqjcsF5NgzPuuUclxiRCwb9Ix7T2U=
 SHA256 (reticulum-40cf0fec806b9bb6e9db8b5e5df9bb4b6cb43624.tar.gz) = eawVXNUcwZVmq2PWUIbchF6bEBPWrZcsPtgrsuFkbUs=
 SHA256 (rustic_audio-5d0505b02708f63ba24c0d5f00c2b16124249228.tar.gz) = BMTBPpprr3w50dPfO4jZ62XJ6jxr8erUN0Lx8m28MvE=
 SHA256 (sloth-0.0.1.tar.gz) = VqD+XhLbeTbGoAEHOBl+BpWU3i6WTY82n350E/FfL4k=
@@ -999,7 +999,7 @@ SIZE (cpal-fd3b945bffcaa493fa7cb5ceddf9db1f9330fd30.tar.gz) = 180966
 SIZE (ggwave-rs-444a3cdaf75769f4ac245e1f903f0a5346ab9ab6.tar.gz) = 1143265
 SIZE (highctidh-rs-feae6de91536f345f55afbf33122b6f43b060378.tar.gz) = 201972
 SIZE (hpqc-78696ceb9c7ebdb2b431b9c9a282c0db312518f2.tar.gz) = 1437670
-SIZE (pigeonhole_protocols-c5eef85ccd979c6286e9a803201c27b50ed41fdc.tar.gz) = 894442
+SIZE (pigeonhole_protocols-9c72d0b571aa0a98fe3ce016de374d0375d32e0f.tar.gz) = 899607
 SIZE (reticulum-40cf0fec806b9bb6e9db8b5e5df9bb4b6cb43624.tar.gz) = 8070443
 SIZE (rustic_audio-5d0505b02708f63ba24c0d5f00c2b16124249228.tar.gz) = 52189
 SIZE (sloth-0.0.1.tar.gz) = 567404
